@@ -1,3 +1,4 @@
+import { playFeedback } from '@/utils/feedback.util';
 import { useEffect, useReducer, useRef } from 'react';
 import type { AccessErrorCode, AccessResult, User } from '../domain/User';
 import { accessFlowReducer, type AccessFlowState } from '../state/accessFlow.state';
@@ -44,11 +45,15 @@ export const useAccessFlow = (): AccessFlow => {
       if (result.ok) {
         onSuccess(result.user);
         dispatch({ type: 'succeed' });
+        void playFeedback('success');
       } else {
         dispatch({ type: 'fail', message: ERROR_MESSAGES[result.code] });
+        void playFeedback('error');
       }
     } catch {
-      if (active.current) dispatch({ type: 'fail', message: ERROR_MESSAGES.unavailable });
+      if (!active.current) return;
+      dispatch({ type: 'fail', message: ERROR_MESSAGES.unavailable });
+      void playFeedback('error');
     } finally {
       pending.current = false;
     }

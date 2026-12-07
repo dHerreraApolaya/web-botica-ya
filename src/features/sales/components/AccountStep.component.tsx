@@ -186,6 +186,7 @@ export const AccountStep: FC = () => {
           return;
         }
         useUserSession.getState().setUser(result.user);
+        void playFeedback('success');
         const known = { fullName: result.user.fullName, phone: result.user.phone ?? '' };
         setValue('fullName', known.fullName);
         setValue('phone', known.phone);

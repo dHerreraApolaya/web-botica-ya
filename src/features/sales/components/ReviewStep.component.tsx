@@ -79,10 +79,12 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
         onClick={() => {
           prepareSound();
           void facade.confirmOrder().then((order) => {
-            if (order) {
-              playFeedback('order');
-              navigate(`/pedido/${order.id}`, { replace: true });
+            if (!order) {
+              void playFeedback('error');
+              return;
             }
+            void playFeedback('order');
+            navigate(`/pedido/${order.id}`, { replace: true });
           });
         }}
         className="min-h-12 w-full rounded-md bg-primary px-5 py-3 font-semibold text-primary-contrast hover:bg-primary-hover disabled:opacity-50"

@@ -1,3 +1,4 @@
+import { playFeedback } from '@/utils/feedback.util';
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
 import { useSalesStore } from '../state/sales.store';
@@ -64,7 +65,10 @@ const CartScreen: FC = () => {
                         type="button"
                         aria-label={`Restar ${product.name}`}
                         disabled={locked || quantity === 1}
-                        onClick={() => state.changeQuantity(product.id, quantity - 1)}
+                        onClick={() => {
+                          if (state.changeQuantity(product.id, quantity - 1))
+                            void playFeedback('remove');
+                        }}
                         className="min-h-11 min-w-11 rounded-md border border-border disabled:opacity-50"
                       >
                         −
@@ -74,7 +78,10 @@ const CartScreen: FC = () => {
                         type="button"
                         aria-label={`Sumar ${product.name}`}
                         disabled={locked || quantity >= product.availableQuantity}
-                        onClick={() => state.changeQuantity(product.id, quantity + 1)}
+                        onClick={() => {
+                          if (state.changeQuantity(product.id, quantity + 1))
+                            void playFeedback('cart');
+                        }}
                         className="min-h-11 min-w-11 rounded-md border border-border disabled:opacity-50"
                       >
                         +
@@ -84,7 +91,10 @@ const CartScreen: FC = () => {
                     <button
                       type="button"
                       disabled={locked}
-                      onClick={() => state.removeProduct(product.id)}
+                      onClick={() => {
+                        state.removeProduct(product.id);
+                        void playFeedback('remove');
+                      }}
                       aria-label={`Eliminar ${product.name}`}
                       className="min-h-11 px-3 text-sm font-semibold text-error disabled:opacity-50"
                     >

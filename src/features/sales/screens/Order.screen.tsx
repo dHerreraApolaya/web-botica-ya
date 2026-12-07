@@ -5,6 +5,7 @@ import { useUserSession } from '../../user/state/userSession.store';
 import { OrdersApiError, ordersApi } from '../data/ordersApi';
 import { guestOrders } from '../data/guestOrders';
 import { OrderDetails } from '../components/OrderDetails.component';
+import { ReceiptButton } from '../components/ReceiptButton.component';
 import { ORDER_STATUS_LABELS, formatPrice } from '../utils/checkout.util';
 
 const OrderScreen: FC = () => {
@@ -91,12 +92,15 @@ const OrderScreen: FC = () => {
       <p className="mt-4 text-xs text-text-muted">
         Hecho el {new Date(data.createdAt).toLocaleString('es-PE', { timeZone: 'America/Lima' })}
       </p>
-      <Link
-        to="/"
-        className="mt-6 inline-flex min-h-12 items-center rounded-md bg-primary px-5 py-3 font-semibold text-primary-contrast"
-      >
-        Seguir comprando
-      </Link>
+      <div className="mt-6 flex flex-wrap gap-3 max-sm:flex-col">
+        <ReceiptButton order={data} />
+        <Link
+          to="/"
+          className="inline-flex min-h-12 items-center justify-center rounded-md bg-primary px-5 py-3 font-semibold text-primary-contrast hover:bg-primary-hover"
+        >
+          Seguir comprando
+        </Link>
+      </div>
     </section>
   );
 };

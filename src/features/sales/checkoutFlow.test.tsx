@@ -15,6 +15,7 @@ const POINT = {
   district: 'Chorrillos',
   schedule: 'Lunes a sábado, 9:00 a. m. a 8:00 p. m.',
 };
+const ZONE = { id: '0b3c8f5e-2a41-4c1e-9b7d-6f2a1e3d4c5b', district: 'Barranco', feeInCents: 700 };
 const product = LOCAL_PRODUCTS.find((item) => item.inStock && !item.requiresPrescription)!;
 const order = (email: string) => ({
   id: ORDER_ID,
@@ -40,16 +41,21 @@ const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 let guestResponses: Response[] = [];
+let guestView: unknown = null;
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   guestResponses = [];
+  guestView = null;
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/pickup-points') return json([POINT]);
+    if (url === '/api/delivery-zones') return json([ZONE]);
     if (url === '/api/guest/orders' && init?.method === 'POST')
       return guestResponses.shift() ?? json(order('ana@example.test'), 201);
     if (url === `/api/guest/orders/${ORDER_ID}`) {
       const token = new Headers(init?.headers).get('X-Guest-Token');
-      return token ? json(order('ana@example.test')) : json({ error: 'not_found' }, 404);
+      return token
+        ? json(guestView ?? order('ana@example.test'))
+        : json({ error: 'not_found' }, 404);
     }
     if (url.endsWith('/v1/auth/login')) {
       const body = JSON.parse(String(init?.body)) as { password: string };
@@ -120,7 +126,7 @@ const startCheckout = async () => {
 };
 
 const pickAndReview = async () => {
-  fireEvent.click(await screen.findByRole('radio'));
+  fireEvent.click(await screen.findByRole('radio', { name: /Local principal/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido' }));
   return screen.findByRole('button', { name: 'Confirmar pedido' });
 };
@@ -187,6 +193,75 @@ describe('guest checkout flow', () => {
     expect(await screen.findByRole('heading', { name: '¡Pedido recibido!' })).toBeInTheDocument();
   });
 
+  it('orders delivery to an address and pays the zone fee on delivery', async () => {
+    guestView = {
+      ...order('ana@example.test'),
+      deliveryFeeInCents: 700,
+      totalInCents: product.priceInCents + 700,
+      fulfillment: {
+        method: 'delivery',
+        status: 'pending',
+        address: 'Av. Grau 456',
+        district: 'Barranco',
+        reference: 'Frente al parque',
+      },
+      payment: { method: 'cash', status: 'pending', amountInCents: product.priceInCents + 700 },
+    };
+    guestResponses = [
+      json(
+        {
+          ...order('ana@example.test'),
+          deliveryFeeInCents: 700,
+          totalInCents: product.priceInCents + 700,
+          fulfillment: {
+            method: 'delivery',
+            status: 'pending',
+            address: 'Av. Grau 456',
+            district: 'Barranco',
+            reference: 'Frente al parque',
+          },
+          payment: { method: 'cash', status: 'pending', amountInCents: product.priceInCents + 700 },
+        },
+        201
+      ),
+    ];
+    await startCheckout();
+    type('Correo electrónico', 'ana@example.test');
+    type('Nombre de quien recoge', 'Ana Pérez');
+    type('Celular', '987654321');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar al recojo' }));
+    });
+    fireEvent.click(await screen.findByRole('radio', { name: /Delivery a domicilio/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido' }));
+    expect(screen.getByLabelText('Distrito')).toHaveAccessibleDescription(
+      'Selecciona tu distrito.'
+    );
+    expect(screen.getByLabelText('Dirección')).toHaveAccessibleDescription(/Ingresa tu dirección/);
+    fireEvent.change(screen.getByLabelText('Distrito'), { target: { value: ZONE.id } });
+    type('Dirección', '  Av. Grau 456 ');
+    type('Referencia (opcional)', 'Frente al parque');
+    expect(
+      screen.getByRole('option', { name: /Barranco · delivery S\/\s7\.00/ })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido' }));
+    expect(await screen.findByText('Efectivo contra entrega')).toBeInTheDocument();
+    for (const row of screen.getAllByText('Delivery'))
+      expect(row.nextSibling).toHaveTextContent(/S\/\s7\.00/);
+    expect(screen.getByText('Referencia: Frente al parque')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
+    expect(await screen.findByText(/Lo llevamos a Av. Grau 456, Barranco/)).toBeInTheDocument();
+    const request = fetchMock.mock.calls.find(([url]) => url === '/api/guest/orders')!;
+    const body = JSON.parse(String((request[1] as RequestInit).body));
+    expect(body.fulfillment).toEqual({
+      type: 'delivery',
+      zoneId: ZONE.id,
+      address: 'Av. Grau 456',
+      reference: 'Frente al parque',
+    });
+    expect(body.payment).toEqual({ method: 'cash_on_delivery' });
+  });
+
   it('cannot open an order from another device', async () => {
     window.history.replaceState({}, '', `/pedido/${ORDER_ID}`);
     render(<App catalogRepository={catalogFixtureRepository} />);
@@ -222,7 +297,7 @@ describe('signed-in checkout flow', () => {
     expect(fetchMock.mock.calls.some(([url]) => url === '/api/guest/orders')).toBe(false);
 
     fireEvent.click(screen.getByRole('link', { name: 'Mis pedidos' }));
-    expect(await screen.findByText('Pendiente de recojo')).toBeInTheDocument();
+    expect(await screen.findByText('Pendiente de confirmación')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Pedido N.° F1B8C7A4/ })).toBeInTheDocument();
   });
 

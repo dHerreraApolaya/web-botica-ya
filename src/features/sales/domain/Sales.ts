@@ -9,11 +9,25 @@ export interface Contact {
   readonly phone: string;
   readonly email?: string;
 }
-export interface Fulfillment {
+export interface PickupFulfillment {
   readonly type: 'pickup';
   readonly pickupPointId: string;
 }
-export type PaymentMethod = 'cash_on_pickup';
+export interface DeliveryFulfillment {
+  readonly type: 'delivery';
+  readonly zoneId: string;
+  readonly district: string;
+  readonly feeInCents: number;
+  readonly address: string;
+  readonly reference?: string;
+}
+export type Fulfillment = PickupFulfillment | DeliveryFulfillment;
+export type PaymentMethod = 'cash_on_pickup' | 'cash_on_delivery';
+export interface DeliveryZone {
+  readonly id: string;
+  readonly district: string;
+  readonly feeInCents: number;
+}
 export type CheckoutStep = 'account' | 'fulfillment' | 'review';
 export interface Pricing {
   readonly subtotal: number;
@@ -42,11 +56,19 @@ export interface PlacedOrder {
     readonly quantity: number;
     readonly unitPriceInCents: number;
   }[];
-  readonly fulfillment: {
-    readonly method: 'pickup';
-    readonly status: string;
-    readonly pickupPoint: PickupPoint;
-  };
+  readonly fulfillment:
+    | {
+        readonly method: 'pickup';
+        readonly status: string;
+        readonly pickupPoint: PickupPoint;
+      }
+    | {
+        readonly method: 'delivery';
+        readonly status: string;
+        readonly address: string;
+        readonly district: string;
+        readonly reference: string | null;
+      };
   readonly payment: {
     readonly method: 'cash';
     readonly status: string;

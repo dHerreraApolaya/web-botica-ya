@@ -61,8 +61,9 @@ const OrderScreen: FC = () => {
         </h1>
         <p className="mt-3 font-bold">Pedido N.° {shortId}</p>
         <p className="mt-2 text-sm">
-          Acércate a {data.fulfillment.pickupPoint.name} con tu número de pedido y paga{' '}
-          {formatPrice(data.totalInCents)} en efectivo al recoger.
+          {data.fulfillment.method === 'delivery'
+            ? `Lo llevamos a ${data.fulfillment.address}, ${data.fulfillment.district}. Pagas ${formatPrice(data.totalInCents)} en efectivo al recibirlo.`
+            : `Acércate a ${data.fulfillment.pickupPoint.name} con tu número de pedido y paga ${formatPrice(data.totalInCents)} en efectivo al recoger.`}
         </p>
       </div>
       <div className="rounded-xl border border-border bg-surface p-6">
@@ -74,9 +75,10 @@ const OrderScreen: FC = () => {
               quantity: item.quantity,
               unitPriceInCents: item.unitPriceInCents,
             })),
-            pickupPoint: data.fulfillment.pickupPoint,
+            destination: data.fulfillment,
             contact: data.contact,
             subtotalInCents: data.subtotalInCents,
+            deliveryFeeInCents: data.deliveryFeeInCents,
             totalInCents: data.totalInCents,
           }}
         />

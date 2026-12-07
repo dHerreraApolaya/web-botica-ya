@@ -103,8 +103,8 @@ const CartScreen: FC = () => {
           <aside className="rounded-xl border border-border bg-surface p-6">
             <h2 className="mb-6 text-xl font-bold">Resumen de compra</h2>
             <PriceSummary
-              pricing={calculatePricing(state.cart)}
-              fulfillmentChosen={Boolean(state.fulfillment)}
+              pricing={calculatePricing(state.cart, state.fulfillment)}
+              method={state.fulfillment?.type ?? null}
             />
             {locked ? (
               <p role="status" className="mt-5 text-sm">

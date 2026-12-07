@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { authorizedFetch } from '../../user/data/identitySession';
 import type { Product } from '../../products/domain/Product';
-import type { CartLine, Contact, Fulfillment, PickupPoint, PlacedOrder } from '../domain/Sales';
+import type {
+  CartLine,
+  Contact,
+  DeliveryZone,
+  Fulfillment,
+  PickupPoint,
+  PlacedOrder,
+} from '../domain/Sales';
+import { paymentMethodFor, toFulfillmentRequest } from '../utils/checkout.util';
 
 const pickupPointSchema = z.object({
   id: z.uuid(),
@@ -9,6 +17,11 @@ const pickupPointSchema = z.object({
   address: z.string(),
   district: z.string(),
   schedule: z.string(),
+});
+const deliveryZoneSchema = z.object({
+  id: z.uuid(),
+  district: z.string().min(1).max(100),
+  feeInCents: z.number().int().nonnegative(),
 });
 const httpsUrl = z
   .url()
@@ -58,11 +71,16 @@ const orderSchema = z.object({
       unitPriceInCents: z.number().int(),
     })
   ),
-  fulfillment: z.object({
-    method: z.literal('pickup'),
-    status: z.string(),
-    pickupPoint: pickupPointSchema,
-  }),
+  fulfillment: z.discriminatedUnion('method', [
+    z.object({ method: z.literal('pickup'), status: z.string(), pickupPoint: pickupPointSchema }),
+    z.object({
+      method: z.literal('delivery'),
+      status: z.string(),
+      address: z.string(),
+      district: z.string(),
+      reference: z.string().nullable(),
+    }),
+  ]),
   payment: z.object({ method: z.literal('cash'), status: z.string(), amountInCents: z.number() }),
 });
 const errorSchema = z.object({
@@ -146,6 +164,14 @@ export const ordersApi = {
     });
     return parse(response, z.array(pickupPointSchema));
   },
+  async deliveryZones(): Promise<DeliveryZone[]> {
+    const response = await fetch('/api/delivery-zones', {
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => {
+      throw new OrdersApiError('unavailable', GENERIC);
+    });
+    return parse(response, z.array(deliveryZoneSchema));
+  },
   async cart(): Promise<CartLine[]> {
     return toCartLines(await parse(await call('/api/cart'), serverCartSchema));
   },
@@ -168,8 +194,8 @@ export const ordersApi = {
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify({
         contact: input.contact,
-        fulfillment: input.fulfillment,
-        payment: { method: 'cash_on_pickup' },
+        fulfillment: toFulfillmentRequest(input.fulfillment),
+        payment: { method: paymentMethodFor(input.fulfillment) },
       }),
     });
     return parse(response, orderSchema);
@@ -196,8 +222,8 @@ export const ordersApi = {
           email: input.contact.email,
           phone: input.contact.phone,
         },
-        fulfillment: input.fulfillment,
-        payment: { method: 'cash_on_pickup' },
+        fulfillment: toFulfillmentRequest(input.fulfillment),
+        payment: { method: paymentMethodFor(input.fulfillment) },
       }),
     });
     return parse(response, orderSchema);

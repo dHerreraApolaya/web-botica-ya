@@ -14,7 +14,7 @@ import { PriceSummary } from '../components/PriceSummary.component';
 
 const TITLES: Record<CheckoutStep, string> = {
   account: 'Tus datos',
-  fulfillment: 'Recojo en botica',
+  fulfillment: 'Entrega',
   review: 'Revisa y confirma',
 };
 const CheckoutScreen: FC<{ facade?: CheckoutFacade }> = ({ facade = checkoutFacade }) => {
@@ -155,11 +155,14 @@ const CheckoutScreen: FC<{ facade?: CheckoutFacade }> = ({ facade = checkoutFaca
             · {formatCount(state.cart.length, 'producto', 'productos')}
           </p>
           <PriceSummary
-            pricing={calculatePricing(state.cart)}
-            fulfillmentChosen={Boolean(state.fulfillment)}
+            pricing={calculatePricing(state.cart, state.fulfillment)}
+            method={state.fulfillment?.type ?? null}
           />
           <p className="mt-5 text-xs text-text-muted">
-            Pagas en efectivo al recoger. El total final lo calcula la botica al confirmar.
+            {state.fulfillment?.type === 'delivery'
+              ? 'Pagas en efectivo al recibir tu pedido.'
+              : 'Pagas en efectivo al recoger o al recibir tu pedido.'}{' '}
+            El total final lo calcula la botica al confirmar.
           </p>
         </aside>
       </div>

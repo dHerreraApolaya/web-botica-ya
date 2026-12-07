@@ -5,7 +5,7 @@ import { useUserSession } from '../../user/state/userSession.store';
 import type { CheckoutFacade } from '../application/checkout.facade';
 import { useSalesStore } from '../state/sales.store';
 import { calculatePricing } from '../utils/checkout.util';
-import { OrderDetails } from './OrderDetails.component';
+import { OrderDetails, type OrderDestination } from './OrderDetails.component';
 import { usePickupPoints } from '../hooks/usePickupPoints.hook';
 
 const edit = (to: string, label: string) => (
@@ -24,8 +24,15 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
   const navigate = useNavigate();
   if (!state.fulfillment || !state.contact) return null;
   const locked = state.submitStatus === 'processing';
-  const pricing = calculatePricing(state.cart);
-  const pickupPoint = points.data?.find((point) => point.id === state.fulfillment?.pickupPointId);
+  const { fulfillment } = state;
+  const pricing = calculatePricing(state.cart, fulfillment);
+  const destination: OrderDestination =
+    fulfillment.type === 'delivery'
+      ? { method: 'delivery', ...fulfillment }
+      : {
+          method: 'pickup',
+          pickupPoint: points.data?.find((point) => point.id === fulfillment.pickupPointId),
+        };
   return (
     <div className="space-y-6">
       <OrderDetails
@@ -36,9 +43,10 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
             quantity,
             unitPriceInCents: product.priceInCents,
           })),
-          pickupPoint,
+          destination,
           contact: { ...state.contact, ...(email ? { email } : {}) },
           subtotalInCents: pricing.subtotal,
+          deliveryFeeInCents: pricing.delivery,
           totalInCents: pricing.total,
         }}
         actions={
@@ -60,8 +68,10 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
         </p>
       ) : null}
       <p className="text-xs text-text-muted">
-        El precio final lo confirma la botica al crear tu pedido. Separamos los productos hasta que
-        los recojas.
+        El precio final lo confirma la botica al crear tu pedido.{' '}
+        {fulfillment.type === 'delivery'
+          ? 'Te llamaremos al celular si necesitamos ubicar tu dirección.'
+          : 'Separamos los productos hasta que los recojas.'}
       </p>
       <button
         type="button"

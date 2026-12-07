@@ -24,6 +24,7 @@ const Placeholder: FC = () => (
 /** Product photo served from the catalog's image storage, with a neutral icon when missing. */
 export const ProductImage: FC<ProductImageProps> = ({ product, className = '' }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const url = product.image?.url;
   const showPhoto = Boolean(url) && failedUrl !== url;
   // The product name is already in the card heading; repeat it only if the alt adds detail.
@@ -42,12 +43,13 @@ export const ProductImage: FC<ProductImageProps> = ({ product, className = '' })
           decoding="async"
           referrerPolicy="no-referrer"
           className="h-full w-full bg-white object-contain"
+          onLoad={() => setLoadedUrl(url ?? null)}
           onError={() => setFailedUrl(url ?? null)}
         />
       ) : (
         <Placeholder />
       )}
-      {showPhoto && product.image?.reference ? (
+      {showPhoto && loadedUrl === url && product.image?.reference ? (
         <span className="absolute bottom-1 left-1 rounded bg-surface/90 px-2 py-0.5 text-[11px] font-semibold text-text-main">
           Imagen referencial
         </span>

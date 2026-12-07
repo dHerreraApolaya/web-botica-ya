@@ -36,7 +36,11 @@ describe('ProductImage', () => {
   });
 
   it('labels category reference photos so they are not mistaken for the product', () => {
-    render(<ProductImage product={{ name: 'X', image: { url, altText: 'X', reference: true } }} />);
+    const { container } = render(
+      <ProductImage product={{ name: 'X', image: { url, altText: 'X', reference: true } }} />
+    );
+    expect(screen.queryByText('Imagen referencial')).toBeNull();
+    fireEvent.load(container.querySelector('img')!);
     expect(screen.getByText('Imagen referencial')).toBeInTheDocument();
   });
 

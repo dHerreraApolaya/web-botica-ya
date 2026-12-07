@@ -15,7 +15,7 @@
     "dev:api-public": "vite --mode api-public",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
@@ -39,6 +39,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.104.0",
     "clsx": "^2.1.1",
+    "jspdf": "4.2.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-hook-form": "^7.89.0",
@@ -74,5 +75,11 @@
     "typescript-eslint": "^8.70.1",
     "vite": "^8.3.0",
     "vitest": "5.0.3"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@<7.1.2": "7.1.2",
+      "eslint>minimatch": "11.0.11"
+    }
   }
 }

@@ -1,12 +1,14 @@
+import { playFeedback } from '@/utils/feedback.util';
 import { useEffect, useReducer, useRef } from 'react';
 import type { AccessErrorCode, AccessResult, User } from '../domain/User';
 import { accessFlowReducer, type AccessFlowState } from '../state/accessFlow.state';
 
 const ERROR_MESSAGES: Record<AccessErrorCode, string> = {
   'invalid-input': 'Revisa los datos del formulario.',
-  'invalid-credentials': 'No pudimos iniciar sesión con esos datos de prueba.',
-  'account-blocked': 'Esta cuenta de prueba está bloqueada. Usa otra cuenta.',
-  'email-exists': 'Este correo ya está registrado. Intenta iniciar sesión.',
+  'invalid-credentials': 'El correo o la contraseña no coinciden.',
+  'account-blocked': 'El correo o la contraseña no coinciden.',
+  'email-exists': 'Este correo ya tiene una cuenta. Intenta iniciar sesión.',
+  'too-many-attempts': 'Hiciste demasiados intentos. Espera unos minutos y vuelve a intentar.',
   unavailable: 'No pudimos completar la solicitud. Inténtalo nuevamente.',
 };
 
@@ -43,11 +45,15 @@ export const useAccessFlow = (): AccessFlow => {
       if (result.ok) {
         onSuccess(result.user);
         dispatch({ type: 'succeed' });
+        void playFeedback('success');
       } else {
         dispatch({ type: 'fail', message: ERROR_MESSAGES[result.code] });
+        void playFeedback('error');
       }
     } catch {
-      if (active.current) dispatch({ type: 'fail', message: ERROR_MESSAGES.unavailable });
+      if (!active.current) return;
+      dispatch({ type: 'fail', message: ERROR_MESSAGES.unavailable });
+      void playFeedback('error');
     } finally {
       pending.current = false;
     }

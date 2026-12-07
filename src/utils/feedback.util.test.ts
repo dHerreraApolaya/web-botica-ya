@@ -43,9 +43,13 @@ it('plays distinct short confirmations and supports mute without breaking the ac
   expect(start).toHaveBeenCalledTimes(5);
   await playFeedback('error');
   expect(start).toHaveBeenCalledTimes(7);
+  await playFeedback('remove');
+  await playFeedback('success');
+  expect(start).toHaveBeenCalledTimes(11);
+  expect(frequency.value).toBe(783.99);
   setSoundEnabled(false);
   await playFeedback('cart');
-  expect(start).toHaveBeenCalledTimes(7);
+  expect(start).toHaveBeenCalledTimes(11);
 });
 
 it('does not fail when audio is unavailable', async () => {

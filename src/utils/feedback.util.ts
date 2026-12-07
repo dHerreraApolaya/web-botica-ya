@@ -1,9 +1,24 @@
+const SOUND_PREFERENCE_ITEM = 'boticaya.sound.v1';
 let context: AudioContext | null = null;
-let enabled = true;
+
+const readPreference = (): boolean => {
+  try {
+    return window.localStorage.getItem(SOUND_PREFERENCE_ITEM) !== 'off';
+  } catch {
+    return true;
+  }
+};
+let enabled = typeof window === 'undefined' ? true : readPreference();
 
 export const soundEnabled = (): boolean => enabled;
 export const setSoundEnabled = (value: boolean): void => {
   enabled = value;
+  try {
+    if (value) window.localStorage.removeItem(SOUND_PREFERENCE_ITEM);
+    else window.localStorage.setItem(SOUND_PREFERENCE_ITEM, 'off');
+  } catch {
+    return;
+  }
 };
 export const prepareSound = (): void => {
   if (!enabled || typeof window.AudioContext === 'undefined') return;
@@ -14,15 +29,22 @@ export const prepareSound = (): void => {
     context = null;
   }
 };
-export const playFeedback = async (kind: 'cart' | 'order' | 'error'): Promise<void> => {
-  if (!enabled) return;
+export type FeedbackKind = 'cart' | 'remove' | 'success' | 'order' | 'error';
+const NOTES: Record<FeedbackKind, readonly number[]> = {
+  cart: [660, 880],
+  remove: [587.33, 440],
+  success: [523.25, 783.99],
+  order: [523.25, 659.25, 783.99],
+  error: [330, 247],
+};
+export const playFeedback = async (kind: FeedbackKind): Promise<void> => {
+  if (!enabled || document.visibilityState === 'hidden') return;
   prepareSound();
   if (!context) return;
   try {
     if (context.state !== 'running') await context.resume();
     if (!enabled || context.state !== 'running') return;
-    const notes =
-      kind === 'error' ? [330, 247] : kind === 'cart' ? [660, 880] : [523.25, 659.25, 783.99];
+    const notes = NOTES[kind];
     const start = context.currentTime;
     notes.forEach((frequency, index) => {
       const oscillator = context!.createOscillator();

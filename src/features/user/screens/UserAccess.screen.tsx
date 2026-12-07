@@ -34,19 +34,9 @@ const UserAccessScreen: FC<UserAccessScreenProps> = ({ mode, facade = userAccess
       <p className="mt-4 max-w-md text-lg text-text-muted">
         Tu espacio en Botica Ya para acompañarte en el cuidado de tu salud y bienestar.
       </p>
-      <div className="mt-8 rounded-lg bg-primary-surface p-6 text-sm text-primary-surface-text">
-        <h2 className="font-bold">Modo demostración</h2>
-        <p className="mt-2">
-          Este acceso es una simulación. Usa datos ficticios; no ingreses tu contraseña personal.
-        </p>
-        <p className="mt-3 break-words">
-          Cuenta de prueba: <strong>usuario0001@example.test</strong>
-        </p>
-        <p className="mt-2">
-          Para la prueba puedes escribir cualquier contraseña de 8 a 128 caracteres. No se verifica
-          ni se guarda.
-        </p>
-      </div>
+      <p className="mt-8 rounded-lg bg-primary-surface p-6 text-sm text-primary-surface-text">
+        Con tu cuenta guardamos tu carrito y tus pedidos de recojo en botica.
+      </p>
     </div>
     <div className="min-w-0 rounded-xl border border-border bg-surface p-8 shadow-card max-sm:p-5">
       <h2 className="text-2xl font-bold text-text-main">
@@ -54,7 +44,7 @@ const UserAccessScreen: FC<UserAccessScreenProps> = ({ mode, facade = userAccess
       </h2>
       <p className="mb-6 mt-2 text-sm text-text-muted">
         {mode === 'login'
-          ? 'Ingresa tus datos de prueba para continuar.'
+          ? 'Ingresa con tu correo y contraseña.'
           : 'Solo necesitamos tus datos básicos para comenzar.'}
       </p>
       {mode === 'login' ? <LoginForm facade={facade} /> : <RegistrationForm facade={facade} />}

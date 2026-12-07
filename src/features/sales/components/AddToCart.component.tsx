@@ -1,11 +1,11 @@
 import { useState, type FC } from 'react';
-import { playFeedback } from '@/utils/feedback.util';
+import { playFeedback, prepareSound } from '@/utils/feedback.util';
 import type { Product } from '../../products/domain/Product';
 import { useSalesStore } from '../state/sales.store';
 
 export const AddToCart: FC<{ product: Product }> = ({ product }) => {
   const addProduct = useSalesStore((state) => state.addProduct);
-  const processing = useSalesStore((state) => state.paymentStatus === 'processing');
+  const processing = useSalesStore((state) => state.submitStatus === 'processing');
   const quantity = useSalesStore(
     (state) => state.cart.find((line) => line.product.id === product.id)?.quantity ?? 0
   );
@@ -19,7 +19,7 @@ export const AddToCart: FC<{ product: Product }> = ({ product }) => {
         Para agregar: {remaining} {remaining === 1 ? 'unidad' : 'unidades'}
       </p>
       <p className="mt-2 min-h-8 text-xs font-semibold leading-4 text-primary-surface-text">
-        {product.requiresPrescription ? 'Requiere receta · simulación' : null}
+        {product.requiresPrescription ? 'Requiere receta · la subes al confirmar el pedido' : null}
       </p>
       <div
         role="group"
@@ -56,10 +56,13 @@ export const AddToCart: FC<{ product: Product }> = ({ product }) => {
         disabled={!product.inStock || processing || atLimit}
         aria-label={`Agregar ${product.name} al carrito`}
         onClick={() => {
-          if (addProduct(product, unitsToAdd)) {
-            setSelectedQuantity(1);
-            playFeedback('cart');
+          prepareSound();
+          if (!addProduct(product, unitsToAdd)) {
+            void playFeedback('error');
+            return;
           }
+          setSelectedQuantity(1);
+          void playFeedback('cart');
         }}
         className="mt-4 h-12 w-full rounded-md border border-primary bg-primary px-2 text-sm font-semibold text-primary-contrast transition-colors duration-fast hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
       >

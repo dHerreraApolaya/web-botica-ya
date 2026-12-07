@@ -1,0 +1,26 @@
+[
+  {
+    "id": "user-0001",
+    "fullName": "Ana María López",
+    "email": "usuario0001@example.test",
+    "status": "active"
+  },
+  {
+    "id": "user-0002",
+    "fullName": "José Luis Herrera",
+    "email": "usuario0002@example.test",
+    "status": "active"
+  },
+  {
+    "id": "user-0003",
+    "fullName": "Lucía Fernández",
+    "email": "usuario0003@example.test",
+    "status": "active"
+  },
+  {
+    "id": "user-0010",
+    "fullName": "Andrés Muñoz",
+    "email": "usuario0010@example.test",
+    "status": "blocked"
+  }
+]

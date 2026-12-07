@@ -1,12 +1,59 @@
 import { renderWithCatalog as render, catalogFixtureRepository } from './test/catalog.fixture';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { salesStore } from './features/sales/state/sales.store';
 import { useUserSession } from './features/user/state/userSession.store';
 import { LOCAL_PRODUCTS } from './features/products/data/products.data';
 
+const json = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const serverCart: { items: unknown[] } = { items: [] };
+beforeEach(() => {
+  serverCart.items = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/v1/auth/login'))
+        return json({
+          accessToken: 'header.payload.signature',
+          user: {
+            id: '6f1c2b8e-1f43-4a39-9d43-2f7d1c0d5a11',
+            fullName: 'Ana María López',
+            email: 'usuario0001@example.test',
+            phone: null,
+          },
+        });
+      if (url.endsWith('/v1/auth/logout')) return new Response(null, { status: 204 });
+      if (url.endsWith('/v1/auth/refresh')) return json({ code: 'invalid-credentials' }, 401);
+      if (url === '/api/cart' && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body)) as {
+          items: { productId: string; quantity: number }[];
+        };
+        serverCart.items = body.items.map((item) => {
+          const product = LOCAL_PRODUCTS.find((entry) => entry.id === item.productId)!;
+          return {
+            ...item,
+            sku: product.sku,
+            name: product.name,
+            presentation: product.presentation,
+            priceInCents: product.priceInCents,
+            availableQuantity: product.availableQuantity,
+            requiresPrescription: false,
+            available: true,
+          };
+        });
+        return json(serverCart);
+      }
+      if (url === '/api/cart') return json(serverCart);
+      return json({ error: 'not_found' }, 404);
+    })
+  );
+});
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   salesStore.getState().reset();
   useUserSession.getState().signOut();
@@ -24,7 +71,7 @@ describe('sales route integration', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Carrito de compras' }));
     await screen.findByRole('heading', { name: 'Tu carrito' });
     fireEvent.click(screen.getByRole('link', { name: 'Continuar compra' }));
-    expect(await screen.findByRole('heading', { name: 'Entrega o recojo' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tus datos' })).toBeInTheDocument();
   });
 
   it('handles unknown routes and direct checkout entry', async () => {
@@ -33,7 +80,7 @@ describe('sales route integration', () => {
     expect(screen.getByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Volver a la tienda' }));
     view.unmount();
-    window.history.replaceState({}, '', '/confirmacion');
+    window.history.replaceState({}, '', '/checkout/review');
     render(<App catalogRepository={catalogFixtureRepository} />);
     expect(
       await screen.findByRole('heading', { name: 'Tu carrito está vacío' })
@@ -46,7 +93,7 @@ const navigate = (path: string): void => {
 };
 
 describe('application routing', () => {
-  it('preserves the cart through sign-in, sign-out, and checkout navigation', async () => {
+  it('keeps the cart through sign-in, saves it to the account and clears it on sign-out', async () => {
     render(<App catalogRepository={catalogFixtureRepository} />);
     const product = LOCAL_PRODUCTS[0];
     fireEvent.click(screen.getByRole('button', { name: `Agregar ${product.name} al carrito` }));
@@ -66,13 +113,16 @@ describe('application routing', () => {
     expect(useUserSession.getState().user?.email).toBe('usuario0001@example.test');
     fireEvent.click(screen.getByRole('link', { name: 'Carrito de compras' }));
     expect(await screen.findByRole('heading', { name: 'Tu carrito' })).toBeInTheDocument();
-    expect(salesStore.getState().cart).toEqual(cart);
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    expect(salesStore.getState().cart.map((line) => line.quantity)).toEqual(
+      cart.map((line) => line.quantity)
+    );
+    await vi.waitFor(() => expect(serverCart.items).toHaveLength(1));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    });
     expect(useUserSession.getState().user).toBeNull();
     expect(screen.getByRole('link', { name: 'Ingresar' })).toBeInTheDocument();
-    expect(salesStore.getState().cart).toEqual(cart);
-    fireEvent.click(screen.getByRole('link', { name: 'Continuar compra' }));
-    expect(await screen.findByRole('heading', { name: 'Entrega o recojo' })).toBeInTheDocument();
+    expect(salesStore.getState().cart).toEqual([]);
   });
 
   it('preserves products and connects user entry and registration routes', async () => {

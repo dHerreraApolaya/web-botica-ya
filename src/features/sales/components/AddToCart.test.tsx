@@ -5,7 +5,7 @@ import { AddToCart } from './AddToCart.component';
 import { LOCAL_PRODUCTS } from '../../products/data/products.data';
 import { salesStore } from '../state/sales.store';
 
-vi.mock('@/utils/feedback.util', () => ({ playFeedback: vi.fn() }));
+vi.mock('@/utils/feedback.util', () => ({ playFeedback: vi.fn(), prepareSound: vi.fn() }));
 
 afterEach(() => {
   vi.clearAllMocks();

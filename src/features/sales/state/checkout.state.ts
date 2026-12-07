@@ -1,8 +1,9 @@
 import type { CheckoutContext, CheckoutStep } from '../domain/Sales';
-import { validContact, validFulfillment } from '../utils/checkout.util';
+import { validContact, validFulfillment, validGuestContact } from '../utils/checkout.util';
 
 const COMPLETE: Record<CheckoutStep, (context: CheckoutContext) => boolean> = {
-  account: ({ signedIn, contact }) => signedIn && validContact(contact),
+  account: ({ signedIn, contact }) =>
+    signedIn ? validContact(contact) : validGuestContact(contact),
   fulfillment: ({ fulfillment }) => validFulfillment(fulfillment),
   review: () => true,
 };

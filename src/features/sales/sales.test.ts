@@ -168,3 +168,59 @@ describe('checkout facade', () => {
     expect(api.placeOrder).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('guest checkout', () => {
+  const guestStore = () => {
+    const store = readyStore();
+    store.getState().setContact({
+      fullName: 'Ana Pérez',
+      phone: '987654321',
+      email: 'ana@example.test',
+    });
+    store.getState().setFulfillment({ type: 'pickup', pickupPointId });
+    return store;
+  };
+
+  it('lets guests pass the account step only with a valid email', () => {
+    const state = guestStore().getState();
+    expect(earliestIncompleteStep({ ...state, signedIn: false })).toBe('review');
+    const noEmail = { ...state, contact: { fullName: 'Ana Pérez', phone: '987654321' } };
+    expect(earliestIncompleteStep({ ...noEmail, signedIn: false })).toBe('account');
+    const badEmail = { ...state, contact: { ...state.contact!, email: 'ana@' } };
+    expect(earliestIncompleteStep({ ...badEmail, signedIn: false })).toBe('account');
+  });
+
+  it('places a guest order with the cart, keeps the token on retry and remembers the order', async () => {
+    const store = guestStore();
+    const remember = vi.fn();
+    const tokens = ['token-1', 'token-2'];
+    const api = {
+      saveCart: vi.fn(),
+      placeOrder: vi.fn(),
+      placeGuestOrder: vi
+        .fn()
+        .mockRejectedValueOnce(new OrdersApiError('unavailable', 'sin conexión'))
+        .mockResolvedValueOnce({ ...placed, createdAt: '2026-12-07T21:00:00.000Z' }),
+    };
+    const facade = createCheckoutFacade(store, api, undefined, () => 'key-1', {
+      isSignedIn: () => false,
+      newGuestToken: () => tokens.shift()!,
+      guestMemory: { remember },
+    });
+    expect(await facade.confirmOrder()).toBeNull();
+    await facade.confirmOrder();
+    expect(api.saveCart).not.toHaveBeenCalled();
+    expect(api.placeGuestOrder).toHaveBeenLastCalledWith(
+      expect.objectContaining({ contact: expect.objectContaining({ email: 'ana@example.test' }) }),
+      'key-1',
+      'token-1'
+    );
+    expect(remember).toHaveBeenCalledWith({
+      id: placed.id,
+      token: 'token-1',
+      createdAt: '2026-12-07T21:00:00.000Z',
+    });
+    expect(store.getState().cart).toEqual([]);
+    expect(store.getState().guestToken).toBeNull();
+  });
+});

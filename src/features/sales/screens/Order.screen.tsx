@@ -3,6 +3,7 @@ import { useEffect, useRef, type FC } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useUserSession } from '../../user/state/userSession.store';
 import { OrdersApiError, ordersApi } from '../data/ordersApi';
+import { guestOrders } from '../data/guestOrders';
 import { OrderDetails } from '../components/OrderDetails.component';
 import { ORDER_STATUS_LABELS, formatPrice } from '../utils/checkout.util';
 
@@ -10,10 +11,13 @@ const OrderScreen: FC = () => {
   const { id = '' } = useParams();
   const restored = useUserSession((session) => session.restored);
   const signedIn = useUserSession((session) => Boolean(session.user));
+  // Guest orders placed on this device are opened with their own secret token.
+  const guestToken = guestOrders.tokenFor(id);
+  const canRead = Boolean(guestToken) || signedIn;
   const order = useQuery({
-    queryKey: ['order', id],
-    queryFn: () => ordersApi.order(id),
-    enabled: restored && signedIn,
+    queryKey: ['order', id, guestToken ? 'guest' : 'customer'],
+    queryFn: () => (guestToken ? ordersApi.guestOrder(id, guestToken) : ordersApi.order(id)),
+    enabled: restored && canRead,
   });
   const heading = useRef<HTMLHeadingElement>(null);
   const loadedId = order.data?.id;
@@ -22,19 +26,19 @@ const OrderScreen: FC = () => {
     if (loadedId) heading.current?.focus({ preventScroll: true });
   }, [loadedId]);
 
-  if (!restored || (signedIn && order.isPending))
+  if (!restored || (canRead && order.isPending))
     return (
       <p role="status" className="p-8 text-center text-text-muted">
         Cargando tu pedido…
       </p>
     );
-  if (!signedIn || order.isError)
+  if (!canRead || order.isError)
     return (
       <section className="mx-auto max-w-3xl px-6 py-12 text-center max-md:px-4">
         <h1 className="text-2xl font-bold">No pudimos mostrar este pedido</h1>
         <p className="mt-3 text-text-muted">
-          {!signedIn
-            ? 'Ingresa con el correo con el que hiciste el pedido para verlo.'
+          {!canRead
+            ? 'Ábrelo desde el dispositivo donde lo hiciste, o ingresa con tu cuenta.'
             : order.error instanceof OrdersApiError
               ? order.error.message
               : 'Inténtalo nuevamente en unos segundos.'}

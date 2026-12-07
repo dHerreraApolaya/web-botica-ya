@@ -100,6 +100,14 @@ const parse = async <T>(response: Response, schema: z.ZodType<T>): Promise<T> =>
   return schema.parse(payload);
 };
 
+const publicCall = async (url: string, init?: RequestInit): Promise<Response> => {
+  try {
+    return await fetch(url, { ...init, credentials: 'omit', signal: AbortSignal.timeout(15000) });
+  } catch {
+    throw new OrdersApiError('unavailable', GENERIC);
+  }
+};
+
 const call = async (url: string, init?: RequestInit): Promise<Response> => {
   try {
     return await authorizedFetch(url, init);
@@ -169,6 +177,40 @@ export const ordersApi = {
   },
   async orders(): Promise<OrderSummary[]> {
     return parse(await call('/api/orders'), orderSummariesSchema);
+  },
+  /** Guest checkout: items travel with the order; the token proves access to it later. */
+  async placeGuestOrder(
+    input: { cart: readonly CartLine[]; contact: Contact; fulfillment: Fulfillment },
+    idempotencyKey: string,
+    guestToken: string
+  ): Promise<PlacedOrder> {
+    const response = await publicCall('/api/guest/orders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': idempotencyKey,
+        'X-Guest-Token': guestToken,
+      },
+      body: JSON.stringify({
+        items: input.cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        contact: {
+          fullName: input.contact.fullName,
+          email: input.contact.email,
+          phone: input.contact.phone,
+        },
+        fulfillment: input.fulfillment,
+        payment: { method: 'cash_on_pickup' },
+      }),
+    });
+    return parse(response, orderSchema);
+  },
+  async guestOrder(id: string, guestToken: string): Promise<PlacedOrder> {
+    return parse(
+      await publicCall(`/api/guest/orders/${encodeURIComponent(id)}`, {
+        headers: { 'X-Guest-Token': guestToken },
+      }),
+      orderSchema
+    );
   },
   async order(id: string): Promise<PlacedOrder> {
     return parse(await call(`/api/orders/${encodeURIComponent(id)}`), orderSchema);

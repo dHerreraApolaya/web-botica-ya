@@ -25,8 +25,16 @@ export const calculatePricing = (cart: readonly CartLine[]): Pricing => {
 };
 export const validQuantity = (quantity: number, maximum: number): boolean =>
   Number.isInteger(quantity) && quantity >= 1 && quantity <= maximum;
+export const guestEmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('Ingresa un correo válido, por ejemplo nombre@correo.com.').max(254));
 export const validContact = (contact: Contact | null): boolean =>
   contactSchema.safeParse(contact).success;
+/** Guests also need a valid email to receive and identify their order. */
+export const validGuestContact = (contact: Contact | null): boolean =>
+  validContact(contact) && guestEmailSchema.safeParse(contact?.email).success;
 export const validFulfillment = (fulfillment: Fulfillment | null): boolean =>
   fulfillmentSchema.safeParse(fulfillment).success;
 export const hasPrescriptionItems = (cart: readonly CartLine[]): boolean =>

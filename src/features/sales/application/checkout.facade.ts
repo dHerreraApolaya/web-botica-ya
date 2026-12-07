@@ -6,13 +6,21 @@ import { OrdersApiError, ordersApi } from '../data/ordersApi';
 import type { SalesState } from '../state/sales.store';
 import { hasPrescriptionItems } from '../utils/checkout.util';
 
-type OrdersApi = Pick<typeof ordersApi, 'saveCart' | 'placeOrder'>;
+type OrdersApi = Pick<typeof ordersApi, 'saveCart' | 'placeOrder' | 'placeGuestOrder'>;
+interface GuestOrderMemory {
+  remember: (entry: { id: string; token: string; createdAt: string }) => void;
+}
 
 export const createCheckoutFacade = (
   store: StoreApi<SalesState>,
   api: OrdersApi = ordersApi,
   logger: TechnicalLogger = NOOP_LOGGER,
-  newKey: () => string = () => crypto.randomUUID()
+  newKey: () => string = () => crypto.randomUUID(),
+  options: {
+    isSignedIn?: () => boolean;
+    newGuestToken?: () => string;
+    guestMemory?: GuestOrderMemory;
+  } = {}
 ) => ({
   /** Saves the cart on the server, then places one order with a stable Idempotency-Key. */
   async confirmOrder(): Promise<PlacedOrder | null> {
@@ -25,14 +33,31 @@ export const createCheckoutFacade = (
       hasPrescriptionItems(state.cart)
     )
       return null;
+    const signedIn = options.isSignedIn?.() ?? true;
     const idempotencyKey = state.idempotencyKey ?? newKey();
-    store.setState({ submitStatus: 'processing', submitError: null, idempotencyKey });
+    const guestToken = signedIn ? null : (state.guestToken ?? options.newGuestToken?.() ?? null);
+    if (!signedIn && !guestToken) return null;
+    store.setState({ submitStatus: 'processing', submitError: null, idempotencyKey, guestToken });
     try {
-      await api.saveCart(state.cart);
-      const order = await api.placeOrder(
-        { contact: state.contact, fulfillment: state.fulfillment },
-        idempotencyKey
-      );
+      let order: PlacedOrder;
+      if (signedIn) {
+        await api.saveCart(state.cart);
+        order = await api.placeOrder(
+          { contact: state.contact, fulfillment: state.fulfillment },
+          idempotencyKey
+        );
+      } else {
+        order = await api.placeGuestOrder(
+          { cart: state.cart, contact: state.contact, fulfillment: state.fulfillment },
+          idempotencyKey,
+          guestToken!
+        );
+        options.guestMemory?.remember({
+          id: order.id,
+          token: guestToken!,
+          createdAt: order.createdAt,
+        });
+      }
       store.setState({
         cart: [],
         contact: state.contact,
@@ -40,6 +65,7 @@ export const createCheckoutFacade = (
         submitStatus: 'idle',
         submitError: null,
         idempotencyKey: null,
+        guestToken: null,
       });
       return order;
     } catch (error) {
@@ -54,6 +80,7 @@ export const createCheckoutFacade = (
         submitStatus: 'error',
         submitError: message,
         idempotencyKey: retryable ? idempotencyKey : null,
+        guestToken: retryable ? guestToken : null,
       });
       return null;
     }

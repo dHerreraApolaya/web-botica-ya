@@ -14,6 +14,8 @@ export interface SalesState {
   readonly submitError: string | null;
   /** Reused on retries of the same checkout so the server never creates two orders. */
   readonly idempotencyKey: string | null;
+  /** Guest checkout secret for the order being confirmed (kept for safe retries). */
+  readonly guestToken: string | null;
   addProduct: (product: Product, quantity?: number) => boolean;
   changeQuantity: (id: string, quantity: number) => boolean;
   removeProduct: (id: string) => void;
@@ -63,6 +65,7 @@ const initialState = () => ({
   submitStatus: 'idle' as const,
   submitError: null,
   idempotencyKey: null,
+  guestToken: null,
 });
 
 export const createSalesStore = (storage: Storage | undefined = globalThis.localStorage) =>

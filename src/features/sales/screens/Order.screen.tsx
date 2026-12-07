@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { FC } from 'react';
+import { useEffect, useRef, type FC } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useUserSession } from '../../user/state/userSession.store';
 import { OrdersApiError, ordersApi } from '../data/ordersApi';
@@ -15,6 +15,12 @@ const OrderScreen: FC = () => {
     queryFn: () => ordersApi.order(id),
     enabled: restored && signedIn,
   });
+  const heading = useRef<HTMLHeadingElement>(null);
+  const loadedId = order.data?.id;
+  // Move focus to the confirmation so screen readers announce it after checkout.
+  useEffect(() => {
+    if (loadedId) heading.current?.focus({ preventScroll: true });
+  }, [loadedId]);
 
   if (!restored || (signedIn && order.isPending))
     return (
@@ -48,7 +54,9 @@ const OrderScreen: FC = () => {
     <section className="mx-auto max-w-3xl px-6 py-12 max-md:px-4">
       <div className="mb-8 rounded-xl bg-primary-surface p-6 text-primary-surface-text">
         <p className="text-sm font-semibold">{ORDER_STATUS_LABELS[data.status] ?? data.status}</p>
-        <h1 className="mt-2 text-3xl font-extrabold">¡Pedido recibido!</h1>
+        <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-extrabold outline-none">
+          ¡Pedido recibido!
+        </h1>
         <p className="mt-3 font-bold">Pedido N.° {shortId}</p>
         <p className="mt-2 text-sm">
           Acércate a {data.fulfillment.pickupPoint.name} con tu número de pedido y paga{' '}

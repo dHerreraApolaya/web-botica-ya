@@ -9,6 +9,7 @@ import { CartSync } from './features/sales/components/CartSync.component';
 const CartScreen = lazy(() => import('./features/sales/screens/Cart.screen'));
 const CheckoutScreen = lazy(() => import('./features/sales/screens/Checkout.screen'));
 const OrderScreen = lazy(() => import('./features/sales/screens/Order.screen'));
+const OrdersScreen = lazy(() => import('./features/sales/screens/Orders.screen'));
 const UserAccessScreen = lazy(() => import('./features/user/screens/UserAccess.screen'));
 
 const App: FC<{ catalogRepository?: CatalogRepository }> = ({ catalogRepository }) => (
@@ -28,6 +29,7 @@ const App: FC<{ catalogRepository?: CatalogRepository }> = ({ catalogRepository 
           <Route path="/carrito" element={<CartScreen />} />
           <Route path="/checkout/:step?" element={<CheckoutScreen />} />
           <Route path="/pedido/:id" element={<OrderScreen />} />
+          <Route path="/mis-pedidos" element={<OrdersScreen />} />
           <Route path="/confirmacion" element={<Navigate to="/" replace />} />
           <Route path="/iniciar-sesion" element={<UserAccessScreen key="login" mode="login" />} />
           <Route path="/registro" element={<UserAccessScreen key="register" mode="register" />} />

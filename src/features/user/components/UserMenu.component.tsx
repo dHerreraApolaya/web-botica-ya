@@ -24,6 +24,12 @@ export const UserMenu: FC = () => {
       >
         {user.fullName}
       </span>
+      <Link
+        to="/mis-pedidos"
+        className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-primary-surface-text hover:bg-primary-surface"
+      >
+        Mis pedidos
+      </Link>
       <button
         type="button"
         disabled={pending}

@@ -35,6 +35,19 @@ const productSchema = z.object({
   availableQuantity: z.number().int().nonnegative(),
   requiresPrescription: z.boolean(),
   isFeatured: z.boolean(),
+  image: z
+    .object({
+      url: z
+        .url()
+        .max(1000)
+        .refine((value) => new URL(value).protocol === 'https:')
+        .optional(),
+      altText: z.string().max(300),
+      width: z.number().int().positive().nullable().optional(),
+      height: z.number().int().positive().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 const persistedSchema = z.object({
   cart: z

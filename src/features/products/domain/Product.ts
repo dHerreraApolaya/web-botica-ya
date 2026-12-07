@@ -9,6 +9,13 @@ export const PRODUCT_CATEGORIES = [
 
 export type ProductCategory = string;
 
+export interface ProductImage {
+  readonly url?: string;
+  readonly altText: string;
+  readonly width?: number | null;
+  readonly height?: number | null;
+}
+
 export interface Product {
   readonly id: string;
   readonly sku: string;
@@ -21,6 +28,7 @@ export interface Product {
   readonly availableQuantity: number;
   readonly requiresPrescription: boolean;
   readonly isFeatured: boolean;
+  readonly image?: ProductImage | null;
 }
 
 export interface ProductSearch {

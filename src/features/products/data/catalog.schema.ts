@@ -29,6 +29,13 @@ export const catalogProductSchema = z
         bucket: boundedText(100),
         storagePath: boundedText(500),
         altText: z.string().max(300),
+        url: z
+          .url()
+          .max(1000)
+          .refine((value) => new URL(value).protocol === 'https:')
+          .optional(),
+        width: z.number().int().min(1).max(10000).nullable().optional(),
+        height: z.number().int().min(1).max(10000).nullable().optional(),
       })
       .nullable(),
   })

@@ -10,6 +10,10 @@ const pickupPointSchema = z.object({
   district: z.string(),
   schedule: z.string(),
 });
+const httpsUrl = z
+  .url()
+  .max(1000)
+  .refine((value) => new URL(value).protocol === 'https:');
 const serverCartSchema = z.object({
   items: z.array(
     z.object({
@@ -22,9 +26,21 @@ const serverCartSchema = z.object({
       availableQuantity: z.number().int().nonnegative(),
       requiresPrescription: z.boolean(),
       available: z.boolean(),
+      imageUrl: httpsUrl.nullable().optional(),
     })
   ),
 });
+const orderSummariesSchema = z
+  .array(
+    z.object({
+      id: z.uuid(),
+      status: z.string().max(50),
+      createdAt: z.string(),
+      totalInCents: z.number().int().nonnegative(),
+    })
+  )
+  .max(20);
+export type OrderSummary = z.infer<typeof orderSummariesSchema>[number];
 const orderSchema = z.object({
   id: z.uuid(),
   status: z.string(),
@@ -109,6 +125,7 @@ export const toCartLines = (cart: z.infer<typeof serverCartSchema>): CartLine[] 
         availableQuantity: item.availableQuantity,
         requiresPrescription: item.requiresPrescription,
         isFeatured: false,
+        image: item.imageUrl ? { url: item.imageUrl, altText: '' } : null,
       };
       return { product, quantity: item.quantity };
     });
@@ -149,6 +166,9 @@ export const ordersApi = {
       }),
     });
     return parse(response, orderSchema);
+  },
+  async orders(): Promise<OrderSummary[]> {
+    return parse(await call('/api/orders'), orderSummariesSchema);
   },
   async order(id: string): Promise<PlacedOrder> {
     return parse(await call(`/api/orders/${encodeURIComponent(id)}`), orderSchema);

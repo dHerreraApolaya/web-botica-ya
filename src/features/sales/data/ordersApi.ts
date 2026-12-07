@@ -22,6 +22,7 @@ const deliveryZoneSchema = z.object({
   id: z.uuid(),
   district: z.string().min(1).max(100),
   feeInCents: z.number().int().nonnegative(),
+  minOrderInCents: z.number().int().nonnegative(),
 });
 const httpsUrl = z
   .url()

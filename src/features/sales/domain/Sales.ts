@@ -27,6 +27,7 @@ export interface DeliveryZone {
   readonly id: string;
   readonly district: string;
   readonly feeInCents: number;
+  readonly minOrderInCents: number;
 }
 export type CheckoutStep = 'account' | 'fulfillment' | 'review';
 export interface Pricing {

@@ -6,6 +6,7 @@ import type { DeliveryZone, Fulfillment } from '../domain/Sales';
 import { useDeliveryZones } from '../hooks/useDeliveryZones.hook';
 import { usePickupPoints } from '../hooks/usePickupPoints.hook';
 import { useSalesStore } from '../state/sales.store';
+import { calculatePricing } from '../utils/checkout.util';
 import {
   deliveryAddressSchema,
   deliveryReferenceSchema,
@@ -43,6 +44,7 @@ const lowestFee = (zones: readonly DeliveryZone[]): number =>
 export const FulfillmentStep: FC = () => {
   const saved = useSalesStore((state) => state.fulfillment);
   const save = useSalesStore((state) => state.setFulfillment);
+  const subtotal = useSalesStore((state) => calculatePricing(state.cart).subtotal);
   const navigate = useNavigate();
   const points = usePickupPoints();
   const zones = useDeliveryZones();
@@ -76,12 +78,18 @@ export const FulfillmentStep: FC = () => {
     const zone = zones.data?.find((item) => item.id === zoneId);
     const parsedAddress = deliveryAddressSchema.safeParse(address);
     const parsedReference = deliveryReferenceSchema.safeParse(reference);
+    const belowMinimum = zone !== undefined && subtotal < zone.minOrderInCents;
     const found: FieldErrors = {
       ...(zone ? {} : { zone: 'Selecciona tu distrito.' }),
+      ...(belowMinimum
+        ? {
+            zone: `El pedido mínimo para delivery es ${formatPrice(zone.minOrderInCents)}. Agrega productos o elige recojo en botica.`,
+          }
+        : {}),
       ...(parsedAddress.success ? {} : { address: parsedAddress.error.issues[0]?.message }),
       ...(parsedReference.success ? {} : { reference: parsedReference.error.issues[0]?.message }),
     };
-    if (!zone || !parsedAddress.success || !parsedReference.success) return found;
+    if (!zone || belowMinimum || !parsedAddress.success || !parsedReference.success) return found;
     save({
       type: 'delivery',
       zoneId: zone.id,
@@ -267,8 +275,9 @@ export const FulfillmentStep: FC = () => {
             onChange={(event) => setReference(event.target.value)}
           />
           <p className="text-sm text-text-muted">
-            Solo hacemos delivery a los distritos de la lista. Pagas en efectivo al recibir tu
-            pedido.
+            Solo hacemos delivery a los distritos de la lista, con un pedido mínimo de{' '}
+            {formatPrice(Math.min(...(zones.data ?? []).map((zone) => zone.minOrderInCents)))}.
+            Pagas en efectivo al recibir tu pedido.
           </p>
         </fieldset>
       )}

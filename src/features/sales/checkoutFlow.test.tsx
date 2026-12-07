@@ -15,7 +15,18 @@ const POINT = {
   district: 'Chorrillos',
   schedule: 'Lunes a sábado, 9:00 a. m. a 8:00 p. m.',
 };
-const ZONE = { id: '0b3c8f5e-2a41-4c1e-9b7d-6f2a1e3d4c5b', district: 'Barranco', feeInCents: 700 };
+const ZONE = {
+  id: '0b3c8f5e-2a41-4c1e-9b7d-6f2a1e3d4c5b',
+  district: 'Barranco',
+  feeInCents: 700,
+  minOrderInCents: 0,
+};
+const FAR_ZONE = {
+  id: '5d2e7a90-3b6c-4f1d-8e2a-9c4b7d1e6f30',
+  district: 'Santiago de Surco',
+  feeInCents: 800,
+  minOrderInCents: 100000,
+};
 const product = LOCAL_PRODUCTS.find((item) => item.inStock && !item.requiresPrescription)!;
 const order = (email: string) => ({
   id: ORDER_ID,
@@ -48,7 +59,7 @@ beforeEach(() => {
   guestView = null;
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/pickup-points') return json([POINT]);
-    if (url === '/api/delivery-zones') return json([ZONE]);
+    if (url === '/api/delivery-zones') return json([ZONE, FAR_ZONE]);
     if (url === '/api/guest/orders' && init?.method === 'POST')
       return guestResponses.shift() ?? json(order('ana@example.test'), 201);
     if (url === `/api/guest/orders/${ORDER_ID}`) {
@@ -238,8 +249,13 @@ describe('guest checkout flow', () => {
       'Selecciona tu distrito.'
     );
     expect(screen.getByLabelText('Dirección')).toHaveAccessibleDescription(/Ingresa tu dirección/);
-    fireEvent.change(screen.getByLabelText('Distrito'), { target: { value: ZONE.id } });
+    fireEvent.change(screen.getByLabelText('Distrito'), { target: { value: FAR_ZONE.id } });
     type('Dirección', '  Av. Grau 456 ');
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar pedido' }));
+    expect(screen.getByLabelText('Distrito')).toHaveAccessibleDescription(
+      /El pedido mínimo para delivery es S\/\s1,000\.00/
+    );
+    fireEvent.change(screen.getByLabelText('Distrito'), { target: { value: ZONE.id } });
     type('Referencia (opcional)', 'Frente al parque');
     expect(
       screen.getByRole('option', { name: /Barranco · delivery S\/\s7\.00/ })
@@ -297,7 +313,7 @@ describe('signed-in checkout flow', () => {
     expect(fetchMock.mock.calls.some(([url]) => url === '/api/guest/orders')).toBe(false);
 
     fireEvent.click(screen.getByRole('link', { name: 'Mis pedidos' }));
-    expect(await screen.findByText('Pendiente de confirmación')).toBeInTheDocument();
+    expect(await screen.findByText('Recibido por la botica')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Pedido N.° F1B8C7A4/ })).toBeInTheDocument();
   });
 

@@ -71,8 +71,9 @@ export const createSalesStore = (storage: Storage | undefined = globalThis.local
     persist(
       (set, get) => {
         const locked = (): boolean => get().submitStatus === 'processing';
-        const updateCart = (cart: readonly CartLine[]): void =>
+        const updateCart = (cart: readonly CartLine[]): void => {
           set({ cart, submitStatus: 'idle', submitError: null, idempotencyKey: null });
+        };
         return {
           ...initialState(),
           addProduct: (product, units = 1) => {

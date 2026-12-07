@@ -110,6 +110,7 @@ describe('checkout facade', () => {
   it('saves the cart, places one order and clears the cart', async () => {
     const store = readyStore();
     const api = {
+      placeGuestOrder: vi.fn(),
       saveCart: vi.fn().mockResolvedValue([]),
       placeOrder: vi.fn().mockResolvedValue(placed),
     };
@@ -130,6 +131,7 @@ describe('checkout facade', () => {
     const store = readyStore();
     const keys = ['key-1', 'key-2'];
     const api = {
+      placeGuestOrder: vi.fn(),
       saveCart: vi.fn().mockResolvedValue([]),
       placeOrder: vi
         .fn()
@@ -153,6 +155,7 @@ describe('checkout facade', () => {
     const store = readyStore();
     let release: (order: PlacedOrder) => void = () => undefined;
     const api = {
+      placeGuestOrder: vi.fn(),
       saveCart: vi.fn().mockResolvedValue([]),
       placeOrder: vi
         .fn()

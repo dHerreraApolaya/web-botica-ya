@@ -14,6 +14,8 @@ export interface ProductImage {
   readonly altText: string;
   readonly width?: number | null;
   readonly height?: number | null;
+  /** Generic category photo, not the actual product. */
+  readonly reference?: boolean;
 }
 
 export interface Product {

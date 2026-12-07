@@ -36,6 +36,7 @@ export const catalogProductSchema = z
           .optional(),
         width: z.number().int().min(1).max(10000).nullable().optional(),
         height: z.number().int().min(1).max(10000).nullable().optional(),
+        reference: z.boolean().optional(),
       })
       .nullable(),
   })

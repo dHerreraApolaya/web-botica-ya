@@ -45,6 +45,7 @@ const productSchema = z.object({
       altText: z.string().max(300),
       width: z.number().int().positive().nullable().optional(),
       height: z.number().int().positive().nullable().optional(),
+      reference: z.boolean().optional(),
     })
     .nullable()
     .optional(),

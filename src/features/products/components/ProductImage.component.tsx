@@ -27,10 +27,10 @@ export const ProductImage: FC<ProductImageProps> = ({ product, className = '' })
   const url = product.image?.url;
   const showPhoto = Boolean(url) && failedUrl !== url;
   // The product name is already in the card heading; repeat it only if the alt adds detail.
-  const altText = product.image?.altText?.trim();
+  const altText = product.image?.reference ? '' : product.image?.altText?.trim();
   return (
     <div
-      className={`flex items-center justify-center overflow-hidden rounded-md bg-primary-surface text-primary-surface-text ${className}`}
+      className={`relative flex items-center justify-center overflow-hidden rounded-md bg-primary-surface text-primary-surface-text ${className}`}
     >
       {showPhoto ? (
         <img
@@ -47,6 +47,11 @@ export const ProductImage: FC<ProductImageProps> = ({ product, className = '' })
       ) : (
         <Placeholder />
       )}
+      {showPhoto && product.image?.reference ? (
+        <span className="absolute bottom-1 left-1 rounded bg-surface/90 px-2 py-0.5 text-[11px] font-semibold text-text-main">
+          Imagen referencial
+        </span>
+      ) : null}
     </div>
   );
 };

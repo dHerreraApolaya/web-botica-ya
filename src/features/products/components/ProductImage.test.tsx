@@ -35,6 +35,11 @@ describe('ProductImage', () => {
     expect(container.querySelector('svg')).not.toBeNull();
   });
 
+  it('labels category reference photos so they are not mistaken for the product', () => {
+    render(<ProductImage product={{ name: 'X', image: { url, altText: 'X', reference: true } }} />);
+    expect(screen.getByText('Imagen referencial')).toBeInTheDocument();
+  });
+
   it('uses the icon when there is no photo', () => {
     const { container } = render(<ProductImage product={{ name: 'X', image: null }} />);
     expect(container.querySelector('img')).toBeNull();

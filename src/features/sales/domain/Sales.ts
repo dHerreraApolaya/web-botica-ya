@@ -4,13 +4,11 @@ export interface CartLine {
   readonly product: Product;
   readonly quantity: number;
 }
-/** Signed-in customers use their account email; guests type it in checkout. */
 export interface Contact {
   readonly fullName: string;
   readonly phone: string;
   readonly email?: string;
 }
-/** Today only pickup at a pharmacy is offered; delivery returns with its fee and zones. */
 export interface Fulfillment {
   readonly type: 'pickup';
   readonly pickupPointId: string;

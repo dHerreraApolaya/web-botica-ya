@@ -1,7 +1,6 @@
 const SOUND_PREFERENCE_ITEM = 'boticaya.sound.v1';
 let context: AudioContext | null = null;
 
-/** Sound is on by default; muting is remembered on this device (no personal data stored). */
 const readPreference = (): boolean => {
   try {
     return window.localStorage.getItem(SOUND_PREFERENCE_ITEM) !== 'off';
@@ -18,7 +17,7 @@ export const setSoundEnabled = (value: boolean): void => {
     if (value) window.localStorage.removeItem(SOUND_PREFERENCE_ITEM);
     else window.localStorage.setItem(SOUND_PREFERENCE_ITEM, 'off');
   } catch {
-    // Private mode or blocked storage: the choice still applies for this visit.
+    return;
   }
 };
 export const prepareSound = (): void => {
@@ -31,7 +30,6 @@ export const prepareSound = (): void => {
   }
 };
 export const playFeedback = async (kind: 'cart' | 'order' | 'error'): Promise<void> => {
-  // Sounds only complement on-screen messages (which are also announced to screen readers).
   if (!enabled || document.visibilityState === 'hidden') return;
   prepareSound();
   if (!context) return;

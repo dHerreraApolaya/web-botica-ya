@@ -6,7 +6,6 @@ import { salesStore } from '../state/sales.store';
 
 const DEBOUNCE_MS = 500;
 
-/** Keeps the cart of the signed-in customer on the server (BK-14, BK-16, BK-17). */
 export const CartSync: FC = () => {
   const userId = useUserSession((session) => session.user?.id ?? null);
   const [failed, setFailed] = useState(false);

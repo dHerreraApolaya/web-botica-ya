@@ -22,7 +22,6 @@ export const createCheckoutFacade = (
     guestMemory?: GuestOrderMemory;
   } = {}
 ) => ({
-  /** Saves the cart on the server, then places one order with a stable Idempotency-Key. */
   async confirmOrder(): Promise<PlacedOrder | null> {
     const state = store.getState();
     if (
@@ -74,7 +73,6 @@ export const createCheckoutFacade = (
         error instanceof OrdersApiError
           ? error.message
           : 'No pudimos confirmar tu pedido. Inténtalo nuevamente.';
-      // A business rejection (stock, product) needs a new attempt; a network failure keeps the key.
       const retryable = !(error instanceof OrdersApiError) || error.code === 'unavailable';
       store.setState({
         submitStatus: 'error',

@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import type { AccessErrorCode, AccessResult, LoginInput, User } from '../domain/User';
 
-/**
- * Identity-service session. The access token lives only in memory (never in storage);
- * the refresh token is an httpOnly SameSite=Strict cookie scoped to /v1/auth on this origin.
- */
 const sessionSchema = z.object({
   accessToken: z.string().min(1).max(4096),
   user: z.object({
@@ -64,7 +60,6 @@ export const identitySession = {
   login: (input: LoginInput) => authenticate('login', input),
   register: (input: { fullName: string; email: string; phone: string; password: string }) =>
     authenticate('register', input),
-  /** Restores the session from the refresh cookie once per page load (shared promise). */
   restore(): Promise<AccessResult> {
     restoration ??= authenticate('refresh').then((result) => {
       if (!result.ok) restoration = null;
@@ -82,7 +77,6 @@ export const identitySession = {
   hasAccessToken: (): boolean => accessToken !== null,
 };
 
-/** fetch with the Bearer token; on 401 it refreshes once and retries. */
 export const authorizedFetch = async (url: string, init: RequestInit = {}): Promise<Response> => {
   const send = (): Promise<Response> =>
     fetch(url, {

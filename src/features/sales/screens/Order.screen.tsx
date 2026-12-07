@@ -11,7 +11,6 @@ const OrderScreen: FC = () => {
   const { id = '' } = useParams();
   const restored = useUserSession((session) => session.restored);
   const signedIn = useUserSession((session) => Boolean(session.user));
-  // Guest orders placed on this device are opened with their own secret token.
   const guestToken = guestOrders.tokenFor(id);
   const canRead = Boolean(guestToken) || signedIn;
   const order = useQuery({
@@ -21,7 +20,6 @@ const OrderScreen: FC = () => {
   });
   const heading = useRef<HTMLHeadingElement>(null);
   const loadedId = order.data?.id;
-  // Move focus to the confirmation so screen readers announce it after checkout.
   useEffect(() => {
     if (loadedId) heading.current?.focus({ preventScroll: true });
   }, [loadedId]);

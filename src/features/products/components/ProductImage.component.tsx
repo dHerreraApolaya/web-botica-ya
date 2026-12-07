@@ -21,13 +21,11 @@ const Placeholder: FC = () => (
   </svg>
 );
 
-/** Product photo served from the catalog's image storage, with a neutral icon when missing. */
 export const ProductImage: FC<ProductImageProps> = ({ product, className = '' }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const url = product.image?.url;
   const showPhoto = Boolean(url) && failedUrl !== url;
-  // The product name is already in the card heading; repeat it only if the alt adds detail.
   const altText = product.image?.reference ? '' : product.image?.altText?.trim();
   return (
     <div

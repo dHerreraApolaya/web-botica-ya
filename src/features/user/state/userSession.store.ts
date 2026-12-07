@@ -3,7 +3,6 @@ import type { User } from '../domain/User';
 
 interface UserSession {
   user: User | null;
-  /** True once the app tried to restore the session from the refresh cookie. */
   restored: boolean;
   setUser: (user: User) => void;
   markRestored: () => void;

@@ -116,7 +116,6 @@ const call = async (url: string, init?: RequestInit): Promise<Response> => {
   }
 };
 
-/** Server cart lines become catalog products with the current price and stock (BK-15). */
 export const toCartLines = (cart: z.infer<typeof serverCartSchema>): CartLine[] =>
   cart.items
     .filter((item) => item.available && item.priceInCents !== null)
@@ -178,7 +177,6 @@ export const ordersApi = {
   async orders(): Promise<OrderSummary[]> {
     return parse(await call('/api/orders'), orderSummariesSchema);
   },
-  /** Guest checkout: items travel with the order; the token proves access to it later. */
   async placeGuestOrder(
     input: { cart: readonly CartLine[]; contact: Contact; fulfillment: Fulfillment },
     idempotencyKey: string,

@@ -27,11 +27,6 @@ interface Fields {
   phone: string;
 }
 
-/**
- * Guest-first checkout: email, name and phone are enough to order. Customers with an
- * account can sign in inline instead. No account is created implicitly (the email is not
- * verified yet, so creating one would allow claiming someone else's address).
- */
 export const AccountStep: FC = () => {
   const user = useUserSession((session) => session.user);
   const contact = useSalesStore((state) => state.contact);
@@ -192,7 +187,6 @@ export const AccountStep: FC = () => {
         }
         useUserSession.getState().setUser(result.user);
         const known = { fullName: result.user.fullName, phone: result.user.phone ?? '' };
-        // Prefill the account's data so only what is missing has to be typed.
         setValue('fullName', known.fullName);
         setValue('phone', known.phone);
         if (contactSchema.safeParse(known).success) continueWithContact(known);

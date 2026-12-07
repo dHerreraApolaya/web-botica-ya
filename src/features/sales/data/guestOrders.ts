@@ -9,7 +9,6 @@ const entrySchema = z.object({
 });
 export type GuestOrderEntry = z.infer<typeof entrySchema>;
 
-/** 32 random bytes, base64url: the only proof a guest has to reopen their order. */
 export const newGuestToken = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes))
@@ -29,7 +28,6 @@ const read = (): GuestOrderEntry[] => {
   }
 };
 
-/** Guest orders placed on this device (no personal data is stored, only id and token). */
 export const guestOrders = {
   list: read,
   tokenFor: (id: string): string | null => read().find((entry) => entry.id === id)?.token ?? null,
@@ -41,7 +39,7 @@ export const guestOrders = {
       );
       localStorage.setItem(STORAGE_ITEM, JSON.stringify(entries));
     } catch {
-      // Storage blocked: the order still exists; the confirmation page is shown right away.
+      return;
     }
   },
 };

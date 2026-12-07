@@ -12,9 +12,7 @@ export interface SalesState {
   readonly contact: Contact | null;
   readonly submitStatus: 'idle' | 'processing' | 'error';
   readonly submitError: string | null;
-  /** Reused on retries of the same checkout so the server never creates two orders. */
   readonly idempotencyKey: string | null;
-  /** Guest checkout secret for the order being confirmed (kept for safe retries). */
   readonly guestToken: string | null;
   addProduct: (product: Product, quantity?: number) => boolean;
   changeQuantity: (id: string, quantity: number) => boolean;

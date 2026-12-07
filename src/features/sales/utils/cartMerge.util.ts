@@ -1,6 +1,5 @@
 import type { CartLine } from '../domain/Sales';
 
-/** Local + server cart: keeps the larger quantity, capped by current stock; no prescription items. */
 export const mergeCarts = (local: readonly CartLine[], remote: readonly CartLine[]): CartLine[] => {
   const lines = new Map(remote.map((line) => [line.product.id, line]));
   for (const line of local) {

@@ -18,7 +18,6 @@ const CURRENCY = new Intl.NumberFormat('es-PE', { style: 'currency', currency: '
 export const formatPrice = (cents: number): string => CURRENCY.format(cents / 100);
 export const formatCount = (count: number, singular: string, plural: string): string =>
   `${count} ${count === 1 ? singular : plural}`;
-/** Display-only estimate; the server recalculates every price and the total. */
 export const calculatePricing = (cart: readonly CartLine[]): Pricing => {
   const subtotal = cart.reduce((sum, line) => sum + line.product.priceInCents * line.quantity, 0);
   return { subtotal, delivery: 0, total: subtotal };
@@ -32,7 +31,6 @@ export const guestEmailSchema = z
   .pipe(z.email('Ingresa un correo válido, por ejemplo nombre@correo.com.').max(254));
 export const validContact = (contact: Contact | null): boolean =>
   contactSchema.safeParse(contact).success;
-/** Guests also need a valid email to receive and identify their order. */
 export const validGuestContact = (contact: Contact | null): boolean =>
   validContact(contact) && guestEmailSchema.safeParse(contact?.email).success;
 export const validFulfillment = (fulfillment: Fulfillment | null): boolean =>

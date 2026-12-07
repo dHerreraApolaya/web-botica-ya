@@ -44,6 +44,7 @@ export const AccountStep: FC = () => {
     register,
     handleSubmit,
     setError,
+    setValue,
     clearErrors,
     formState: { errors },
   } = useForm<Fields>({
@@ -191,6 +192,9 @@ export const AccountStep: FC = () => {
         }
         useUserSession.getState().setUser(result.user);
         const known = { fullName: result.user.fullName, phone: result.user.phone ?? '' };
+        // Prefill the account's data so only what is missing has to be typed.
+        setValue('fullName', known.fullName);
+        setValue('phone', known.phone);
         if (contactSchema.safeParse(known).success) continueWithContact(known);
       })}
     >

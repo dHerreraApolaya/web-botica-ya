@@ -1,58 +1,67 @@
-import { playFeedback, prepareSound } from '@/utils/feedback.util';
 import type { FC } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { playFeedback, prepareSound } from '@/utils/feedback.util';
+import { useUserSession } from '../../user/state/userSession.store';
 import type { CheckoutFacade } from '../application/checkout.facade';
 import { useSalesStore } from '../state/sales.store';
-import { calculatePricing, prescriptionSignature } from '../utils/checkout.util';
+import { calculatePricing } from '../utils/checkout.util';
 import { OrderDetails } from './OrderDetails.component';
+import { usePickupPoints } from '../hooks/usePickupPoints.hook';
+
+const edit = (to: string, label: string) => (
+  <Link
+    to={to}
+    className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-surface-text"
+  >
+    {label}
+  </Link>
+);
 
 export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
   const state = useSalesStore((value) => value);
+  const email = useUserSession((session) => session.user?.email);
+  const points = usePickupPoints();
   const navigate = useNavigate();
-  if (!state.fulfillment || !state.contact || !state.paymentMethod) return null;
-  const locked = state.paymentStatus === 'processing';
+  if (!state.fulfillment || !state.contact) return null;
+  const locked = state.submitStatus === 'processing';
+  const pricing = calculatePricing(state.cart);
+  const pickupPoint = points.data?.find((point) => point.id === state.fulfillment?.pickupPointId);
   return (
     <div className="space-y-6">
       <OrderDetails
         order={{
-          items: state.cart,
-          contact: state.contact,
-          fulfillment: state.fulfillment,
-          paymentMethod: state.paymentMethod,
-          prescription: state.prescription,
-          pricing: calculatePricing(state.cart, state.fulfillment),
+          items: state.cart.map(({ product, quantity }) => ({
+            id: product.id,
+            name: product.name,
+            quantity,
+            unitPriceInCents: product.priceInCents,
+          })),
+          pickupPoint,
+          contact: { ...state.contact, ...(email ? { email } : {}) },
+          subtotalInCents: pricing.subtotal,
+          totalInCents: pricing.total,
         }}
+        actions={
+          locked
+            ? {}
+            : {
+                products: edit('/carrito', 'Editar'),
+                pickup: edit('/checkout/fulfillment', 'Cambiar'),
+                contact: edit('/checkout/account', 'Editar'),
+              }
+        }
       />
-      {!locked ? (
-        <div className="flex flex-wrap gap-4 text-sm font-semibold text-primary-surface-text">
-          <Link to="/carrito" className="inline-flex min-h-11 items-center">
-            Editar productos
-          </Link>
-          {prescriptionSignature(state.cart) ? (
-            <Link to="/checkout/prescription" className="inline-flex min-h-11 items-center">
-              Cambiar receta
-            </Link>
-          ) : null}
-          <Link to="/checkout/fulfillment" className="inline-flex min-h-11 items-center">
-            Editar entrega
-          </Link>
-          <Link to="/checkout/payment" className="inline-flex min-h-11 items-center">
-            Editar contacto o pago
-          </Link>
-        </div>
-      ) : null}
       <div role="status" aria-atomic="true" className="text-sm text-primary-surface-text">
-        {locked ? 'Procesando pago de prueba… No cierres esta vista.' : ''}
+        {locked ? 'Confirmando tu pedido… No cierres esta ventana.' : ''}
       </div>
-      {state.paymentStatus === 'declined' || state.paymentStatus === 'error' ? (
+      {state.submitStatus === 'error' && state.submitError ? (
         <p role="alert" className="rounded-md border border-error p-4 text-sm text-error">
-          {state.paymentStatus === 'declined'
-            ? 'El pago de prueba fue rechazado. Puedes cambiar el medio de pago o reintentar.'
-            : 'La pasarela de prueba no está disponible. Inténtalo nuevamente.'}
+          {state.submitError}
         </p>
       ) : null}
       <p className="text-xs text-text-muted">
-        Al confirmar se creará un pedido ficticio. No habrá un cobro ni una entrega real.
+        El precio final lo confirma la botica al crear tu pedido. Separamos los productos hasta que
+        los recojas.
       </p>
       <button
         type="button"
@@ -62,13 +71,13 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
           void facade.confirmOrder().then((order) => {
             if (order) {
               playFeedback('order');
-              navigate('/confirmacion');
+              navigate(`/pedido/${order.id}`, { replace: true });
             }
           });
         }}
         className="min-h-12 w-full rounded-md bg-primary px-5 py-3 font-semibold text-primary-contrast hover:bg-primary-hover disabled:opacity-50"
       >
-        {locked ? 'Procesando…' : 'Confirmar compra de prueba'}
+        {locked ? 'Confirmando…' : 'Confirmar pedido'}
       </button>
     </div>
   );

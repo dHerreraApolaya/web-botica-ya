@@ -2,37 +2,43 @@ import { useEffect, useRef, type FC } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useSalesStore } from '../state/sales.store';
 import { accessibleStep, CHECKOUT_STEPS, earliestIncompleteStep } from '../state/checkout.state';
-import { calculatePricing, formatCount, prescriptionSignature } from '../utils/checkout.util';
+import { calculatePricing, formatCount, hasPrescriptionItems } from '../utils/checkout.util';
+import { useUserSession } from '../../user/state/userSession.store';
 import { checkoutFacade } from '../application/checkout.config';
 import type { CheckoutFacade } from '../application/checkout.facade';
 import type { CheckoutStep } from '../domain/Sales';
-import { PrescriptionStep } from '../components/PrescriptionStep.component';
+import { AccountStep } from '../components/AccountStep.component';
 import { FulfillmentStep } from '../components/FulfillmentStep.component';
-import { PaymentStep } from '../components/PaymentStep.component';
 import { ReviewStep } from '../components/ReviewStep.component';
 import { PriceSummary } from '../components/PriceSummary.component';
 
 const TITLES: Record<CheckoutStep, string> = {
-  prescription: 'Receta médica de prueba',
-  fulfillment: 'Entrega o recojo',
-  payment: 'Contacto y pago',
-  review: 'Revisa tu compra',
+  account: 'Tus datos',
+  fulfillment: 'Recojo en botica',
+  review: 'Revisa y confirma',
 };
 const CheckoutScreen: FC<{ facade?: CheckoutFacade }> = ({ facade = checkoutFacade }) => {
-  const state = useSalesStore((value) => value);
+  const sales = useSalesStore((value) => value);
+  const signedIn = useUserSession((session) => Boolean(session.user));
+  const restored = useUserSession((session) => session.restored);
+  const state = { ...sales, signedIn };
   const { step: requested } = useParams();
-  const locked = state.paymentStatus === 'processing';
+  const locked = sales.submitStatus === 'processing';
   const step = locked ? 'review' : accessibleStep(requested, state);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [step]);
-  if (!state.cart.length)
-    return <Navigate to={state.order ? '/confirmacion' : '/carrito'} replace />;
+  if (!restored)
+    return (
+      <p role="status" className="p-8 text-center text-text-muted">
+        Cargando…
+      </p>
+    );
+  if (!state.cart.length || hasPrescriptionItems(state.cart))
+    return <Navigate to="/carrito" replace />;
   if (requested !== step) return <Navigate to={`/checkout/${step}`} replace />;
-  const steps = CHECKOUT_STEPS.filter(
-    (entry) => entry !== 'prescription' || prescriptionSignature(state.cart)
-  );
+  const steps = CHECKOUT_STEPS;
   return (
     <section className="mx-auto max-w-6xl px-6 py-10 max-md:px-4">
       {!locked ? (
@@ -43,9 +49,6 @@ const CheckoutScreen: FC<{ facade?: CheckoutFacade }> = ({ facade = checkoutFaca
           ← Volver al carrito
         </Link>
       ) : null}
-      <p className="mt-3 text-sm text-text-muted">
-        Prototipo de compra · usa únicamente datos ficticios.
-      </p>
       <nav aria-label="Pasos de compra" className="my-6">
         <ol className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-3">
           {steps.map((entry, index) => {
@@ -132,12 +135,10 @@ const CheckoutScreen: FC<{ facade?: CheckoutFacade }> = ({ facade = checkoutFaca
           </h1>
           <fieldset disabled={locked} className="min-w-0">
             <legend className="sr-only">{TITLES[step]}</legend>
-            {step === 'prescription' ? (
-              <PrescriptionStep facade={facade} />
+            {step === 'account' ? (
+              <AccountStep />
             ) : step === 'fulfillment' ? (
               <FulfillmentStep />
-            ) : step === 'payment' ? (
-              <PaymentStep />
             ) : (
               <ReviewStep facade={facade} />
             )}
@@ -154,12 +155,11 @@ const CheckoutScreen: FC<{ facade?: CheckoutFacade }> = ({ facade = checkoutFaca
             · {formatCount(state.cart.length, 'producto', 'productos')}
           </p>
           <PriceSummary
-            pricing={calculatePricing(state.cart, state.fulfillment)}
+            pricing={calculatePricing(state.cart)}
             fulfillmentChosen={Boolean(state.fulfillment)}
           />
           <p className="mt-5 text-xs text-text-muted">
-            Precios y cobertura referenciales de demostración. El total se confirma antes del pago
-            simulado.
+            Pagas en efectivo al recoger. El total final lo calcula la botica al confirmar.
           </p>
         </aside>
       </div>

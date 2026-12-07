@@ -3,8 +3,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import UserAccessScreen from '../screens/UserAccess.screen';
 import { Header } from '@/components/ui/organisms/Header.component';
-import { createMockUserAdapter } from '../data/mockUser.adapter';
-import users from '../data/users.mock.json';
+import { createFakeUserAdapter as createMockUserAdapter } from '@/test/fakeUser.adapter';
+import users from '@/test/users.fixture.json';
 import { createUserFacade } from '../application/user.facade';
 import { useUserSession } from '../state/userSession.store';
 import type { UserAccessFacade } from '../domain/User';
@@ -57,9 +57,9 @@ afterEach(() => {
 });
 
 describe('user access layouts', () => {
-  it('shows a clearly labeled simulation and toggles password visibility accessibly', () => {
+  it('shows no demo wording and toggles password visibility accessibly', () => {
     renderAccess();
-    expect(screen.getByRole('heading', { name: 'Modo demostración' })).toBeInTheDocument();
+    expect(screen.queryByText(/demostración|simulación|de prueba/i)).not.toBeInTheDocument();
     fill('Contraseña', 'visible-input');
     const input = screen.getByLabelText('Contraseña', { exact: true });
     expect(input).toHaveAttribute('type', 'password');
@@ -99,15 +99,17 @@ describe('user access layouts', () => {
     expect(sessionStorage.length).toBe(0);
     fireEvent.click(screen.getByRole('link', { name: 'Explorar productos' }));
     expect(screen.getByRole('heading', { name: 'Catálogo' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    });
     expect(useUserSession.getState().user).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Ingresar' }));
     expect(screen.getByRole('form', { name: 'Iniciar sesión' })).toBeInTheDocument();
   });
 
   it.each([
-    ['unknown@example.test', 'No pudimos iniciar sesión'],
-    ['usuario0010@example.test', 'Esta cuenta de prueba está bloqueada'],
+    ['unknown@example.test', 'El correo o la contraseña no coinciden'],
+    ['usuario0010@example.test', 'El correo o la contraseña no coinciden'],
   ])('handles %s and allows correcting the submission', async (email, message) => {
     renderAccess();
     fillLogin(email);
@@ -145,7 +147,9 @@ describe('user access layouts', () => {
     expect(
       await screen.findByRole('heading', { name: '¡Ya iniciaste sesión!' })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cerrar sesión' }));
+    });
     expect(screen.getByRole('form', { name: 'Iniciar sesión' })).toBeInTheDocument();
     fillLogin();
     await submitForm('Iniciar sesión');
@@ -180,14 +184,7 @@ describe('user access layouts', () => {
     fillRegistration();
     await submitForm('Crear cuenta');
     expect(
-      await screen.findByRole('heading', { name: '¡Tu cuenta de prueba está lista!' })
-    ).toBeInTheDocument();
-    expect(useUserSession.getState().user).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Ir a iniciar sesión' }));
-    fillLogin('new@example.test');
-    await submitForm('Iniciar sesión');
-    expect(
-      await screen.findByRole('heading', { name: '¡Ya iniciaste sesión!' })
+      await screen.findByRole('heading', { name: '¡Tu cuenta está lista!' })
     ).toBeInTheDocument();
     expect(useUserSession.getState().user?.fullName).toBe('María de los Ángeles');
     expect(useUserSession.getState().user?.phone).toBe('999111222');
@@ -197,16 +194,16 @@ describe('user access layouts', () => {
     renderAccess('/registro');
     fillRegistration(` ${users[0].email.toUpperCase()} `);
     await submitForm('Crear cuenta');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Este correo ya está registrado');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este correo ya tiene una cuenta');
     fill('Correo electrónico', 'unique@example.test');
     await submitForm('Crear cuenta');
     expect(
-      await screen.findByRole('heading', { name: '¡Tu cuenta de prueba está lista!' })
+      await screen.findByRole('heading', { name: '¡Tu cuenta está lista!' })
     ).toBeInTheDocument();
   });
 
   it('uses the default composition and keeps a long signed-in name within a bounded element', () => {
-    const user = users[5];
+    const user = users[1];
     useUserSession.getState().setUser(user);
     render(
       <MemoryRouter>

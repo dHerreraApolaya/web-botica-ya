@@ -1,13 +1,16 @@
 import type { FC } from 'react';
 import { Link } from 'react-router-dom';
 import { useSalesStore } from '../state/sales.store';
-import { calculatePricing, formatPrice } from '../utils/checkout.util';
+import { calculatePricing, formatPrice, hasPrescriptionItems } from '../utils/checkout.util';
 import { earliestIncompleteStep } from '../state/checkout.state';
+import { useUserSession } from '../../user/state/userSession.store';
 import { PriceSummary } from '../components/PriceSummary.component';
 
 const CartScreen: FC = () => {
   const state = useSalesStore((value) => value);
-  const locked = state.paymentStatus === 'processing';
+  const signedIn = useUserSession((session) => Boolean(session.user));
+  const locked = state.submitStatus === 'processing';
+  const blocked = hasPrescriptionItems(state.cart);
   return (
     <section className="mx-auto max-w-6xl px-6 py-12 max-md:px-4">
       <Link
@@ -18,7 +21,7 @@ const CartScreen: FC = () => {
       </Link>
       <h1 className="mt-4 text-3xl font-extrabold text-text-main">Tu carrito</h1>
       <p className="mt-2 text-sm text-text-muted">
-        Compra de demostración. Stock, precios y requisitos de receta son ficticios.
+        Recoges en botica y pagas en efectivo al recoger.
       </p>
       {state.cart.length === 0 ? (
         <div className="mt-8 rounded-xl border border-border bg-surface p-8 text-center">
@@ -43,8 +46,9 @@ const CartScreen: FC = () => {
                   {product.presentation} · {formatPrice(product.priceInCents)} por unidad
                 </p>
                 {product.requiresPrescription ? (
-                  <p className="mt-2 text-sm font-semibold text-primary-surface-text">
-                    Requiere receta · simulación
+                  <p className="mt-2 text-sm font-semibold text-error">
+                    Requiere receta médica: por ahora solo se vende en la botica. Elimínalo para
+                    continuar.
                   </p>
                 ) : null}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
@@ -85,7 +89,9 @@ const CartScreen: FC = () => {
                   </button>
                 </div>
                 <p className="mt-2 text-xs text-text-muted">
-                  Hasta {product.availableQuantity} unidades de prueba.
+                  {product.availableQuantity > 0
+                    ? `Disponibles: ${product.availableQuantity}`
+                    : 'Sin stock por ahora'}
                 </p>
               </article>
             ))}
@@ -93,16 +99,20 @@ const CartScreen: FC = () => {
           <aside className="rounded-xl border border-border bg-surface p-6">
             <h2 className="mb-6 text-xl font-bold">Resumen de compra</h2>
             <PriceSummary
-              pricing={calculatePricing(state.cart, state.fulfillment)}
+              pricing={calculatePricing(state.cart)}
               fulfillmentChosen={Boolean(state.fulfillment)}
             />
             {locked ? (
               <p role="status" className="mt-5 text-sm">
-                Pago de prueba en proceso. Espera para editar el carrito.
+                Estamos confirmando tu pedido. Espera para editar el carrito.
+              </p>
+            ) : blocked ? (
+              <p role="alert" className="mt-5 text-sm text-error">
+                Quita los productos con receta para continuar.
               </p>
             ) : (
               <Link
-                to={`/checkout/${earliestIncompleteStep(state)}`}
+                to={`/checkout/${earliestIncompleteStep({ ...state, signedIn })}`}
                 className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-md bg-primary px-4 py-3 font-semibold text-primary-contrast"
               >
                 Continuar compra

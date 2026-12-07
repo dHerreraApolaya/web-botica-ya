@@ -1,10 +1,20 @@
-import type { FC } from 'react';
+import { useState, type FC } from 'react';
 import { Link } from 'react-router-dom';
+import { salesStore } from '../../sales/state/sales.store';
+import { identitySession } from '../data/identitySession';
 import { useUserSession } from '../state/userSession.store';
 
 export const UserMenu: FC = () => {
   const user = useUserSession((session) => session.user);
   const signOut = useUserSession((session) => session.signOut);
+  const [pending, setPending] = useState(false);
+  const logout = async (): Promise<void> => {
+    setPending(true);
+    await identitySession.logout();
+    signOut();
+    salesStore.getState().reset();
+    setPending(false);
+  };
 
   return user ? (
     <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -16,10 +26,11 @@ export const UserMenu: FC = () => {
       </span>
       <button
         type="button"
-        onClick={signOut}
-        className="min-h-11 rounded-md border border-border px-3 text-sm font-semibold text-text-main hover:bg-surface-hover"
+        disabled={pending}
+        onClick={() => void logout()}
+        className="min-h-11 rounded-md border border-border px-3 text-sm font-semibold text-text-main hover:bg-surface-hover disabled:opacity-50"
       >
-        Cerrar sesión
+        {pending ? 'Cerrando…' : 'Cerrar sesión'}
       </button>
     </div>
   ) : (

@@ -4,9 +4,10 @@ import { accessFlowReducer, type AccessFlowState } from '../state/accessFlow.sta
 
 const ERROR_MESSAGES: Record<AccessErrorCode, string> = {
   'invalid-input': 'Revisa los datos del formulario.',
-  'invalid-credentials': 'No pudimos iniciar sesión con esos datos de prueba.',
-  'account-blocked': 'Esta cuenta de prueba está bloqueada. Usa otra cuenta.',
-  'email-exists': 'Este correo ya está registrado. Intenta iniciar sesión.',
+  'invalid-credentials': 'El correo o la contraseña no coinciden.',
+  'account-blocked': 'El correo o la contraseña no coinciden.',
+  'email-exists': 'Este correo ya tiene una cuenta. Intenta iniciar sesión.',
+  'too-many-attempts': 'Hiciste demasiados intentos. Espera unos minutos y vuelve a intentar.',
   unavailable: 'No pudimos completar la solicitud. Inténtalo nuevamente.',
 };
 

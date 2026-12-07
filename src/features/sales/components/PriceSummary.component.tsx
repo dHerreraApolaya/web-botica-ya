@@ -13,8 +13,8 @@ export const PriceSummary: FC<PriceSummaryProps> = ({ pricing, fulfillmentChosen
       <dd>{formatPrice(pricing.subtotal)}</dd>
     </div>
     <div className="flex justify-between gap-3">
-      <dt>Entrega / recojo</dt>
-      <dd>{fulfillmentChosen ? formatPrice(pricing.delivery) : 'Por elegir'}</dd>
+      <dt>Recojo en botica</dt>
+      <dd>{pricing.delivery && fulfillmentChosen ? formatPrice(pricing.delivery) : 'Gratis'}</dd>
     </div>
     <div className="flex justify-between gap-3 border-t border-border pt-4 text-lg font-bold text-text-main">
       <dt>Total</dt>

@@ -1,98 +1,117 @@
 import { createStore } from 'zustand/vanilla';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { useStore } from 'zustand';
+import { z } from 'zod';
 import type { Product } from '../../products/domain/Product';
-import type {
-  CartLine,
-  CheckoutContext,
-  Contact,
-  Fulfillment,
-  Order,
-  PaymentMethod,
-} from '../domain/Sales';
-import { prescriptionSignature, validQuantity } from '../utils/checkout.util';
+import type { CartLine, Contact, Fulfillment } from '../domain/Sales';
+import { validQuantity } from '../utils/checkout.util';
 
-export interface SalesState extends CheckoutContext {
-  readonly paymentStatus: 'idle' | 'processing' | 'declined' | 'error';
-  readonly order: Order | null;
+export interface SalesState {
+  readonly cart: readonly CartLine[];
+  readonly fulfillment: Fulfillment | null;
+  readonly contact: Contact | null;
+  readonly submitStatus: 'idle' | 'processing' | 'error';
+  readonly submitError: string | null;
+  /** Reused on retries of the same checkout so the server never creates two orders. */
+  readonly idempotencyKey: string | null;
   addProduct: (product: Product, quantity?: number) => boolean;
   changeQuantity: (id: string, quantity: number) => boolean;
   removeProduct: (id: string) => void;
+  replaceCart: (cart: readonly CartLine[]) => void;
   setFulfillment: (value: Fulfillment) => void;
-  setContactAndPayment: (contact: Contact, method: PaymentMethod) => void;
+  setContact: (value: Contact) => void;
   reset: () => void;
 }
-const initialState = (): Pick<SalesState, keyof CheckoutContext | 'paymentStatus' | 'order'> => ({
-  cart: [],
-  prescription: { status: 'idle', signature: '' },
+
+const productSchema = z.object({
+  id: z.string().min(1).max(100),
+  sku: z.string().max(100),
+  name: z.string().max(300),
+  category: z.string().max(100),
+  brand: z.string().max(100),
+  presentation: z.string().max(300),
+  priceInCents: z.number().int().nonnegative(),
+  inStock: z.boolean(),
+  availableQuantity: z.number().int().nonnegative(),
+  requiresPrescription: z.boolean(),
+  isFeatured: z.boolean(),
+});
+const persistedSchema = z.object({
+  cart: z
+    .array(z.object({ product: productSchema, quantity: z.number().int().min(1).max(1000) }))
+    .max(100),
+});
+
+const initialState = () => ({
+  cart: [] as readonly CartLine[],
   fulfillment: null,
   contact: null,
-  paymentMethod: null,
-  paymentStatus: 'idle',
-  order: null,
+  submitStatus: 'idle' as const,
+  submitError: null,
+  idempotencyKey: null,
 });
-export const createSalesStore = () =>
-  createStore<SalesState>((set, get) => {
-    const updateCart = (cart: readonly CartLine[]): void =>
-      set((state) => ({
-        cart,
-        paymentStatus: 'idle',
-        prescription:
-          prescriptionSignature(cart) === prescriptionSignature(state.cart)
-            ? state.prescription
-            : { status: 'idle', signature: '' },
-      }));
-    return {
-      ...initialState(),
-      addProduct: (product, units = 1) => {
-        const state = get();
-        if (
-          state.paymentStatus === 'processing' ||
-          !product.inStock ||
-          !validQuantity(units, product.availableQuantity)
-        )
-          return false;
-        const current = state.cart.find((line) => line.product.id === product.id);
-        const quantity = (current?.quantity ?? 0) + units;
-        if (!validQuantity(quantity, product.availableQuantity)) return false;
-        updateCart(
-          current
-            ? state.cart.map((line) =>
-                line.product.id === product.id ? { ...line, quantity } : line
-              )
-            : [...state.cart, { product, quantity }]
-        );
-        return true;
+
+export const createSalesStore = (storage: Storage | undefined = globalThis.localStorage) =>
+  createStore<SalesState>()(
+    persist(
+      (set, get) => {
+        const locked = (): boolean => get().submitStatus === 'processing';
+        const updateCart = (cart: readonly CartLine[]): void =>
+          set({ cart, submitStatus: 'idle', submitError: null, idempotencyKey: null });
+        return {
+          ...initialState(),
+          addProduct: (product, units = 1) => {
+            if (locked() || !product.inStock || product.requiresPrescription) return false;
+            if (!validQuantity(units, product.availableQuantity)) return false;
+            const current = get().cart.find((line) => line.product.id === product.id);
+            const quantity = (current?.quantity ?? 0) + units;
+            if (!validQuantity(quantity, product.availableQuantity)) return false;
+            updateCart(
+              current
+                ? get().cart.map((line) =>
+                    line.product.id === product.id ? { product, quantity } : line
+                  )
+                : [...get().cart, { product, quantity }]
+            );
+            return true;
+          },
+          changeQuantity: (id, quantity) => {
+            const line = get().cart.find((entry) => entry.product.id === id);
+            if (locked() || !line || !validQuantity(quantity, line.product.availableQuantity))
+              return false;
+            updateCart(
+              get().cart.map((entry) => (entry.product.id === id ? { ...entry, quantity } : entry))
+            );
+            return true;
+          },
+          removeProduct: (id) => {
+            if (!locked()) updateCart(get().cart.filter((line) => line.product.id !== id));
+          },
+          replaceCart: (cart) => {
+            if (!locked()) updateCart(cart);
+          },
+          setFulfillment: (fulfillment) => {
+            if (!locked()) set({ fulfillment, submitStatus: 'idle', idempotencyKey: null });
+          },
+          setContact: (contact) => {
+            if (!locked()) set({ contact, submitStatus: 'idle', idempotencyKey: null });
+          },
+          reset: () => set(initialState()),
+        };
       },
-      changeQuantity: (id, quantity) => {
-        const state = get();
-        const line = state.cart.find((entry) => entry.product.id === id);
-        if (
-          state.paymentStatus === 'processing' ||
-          !line ||
-          !validQuantity(quantity, line.product.availableQuantity)
-        )
-          return false;
-        updateCart(
-          state.cart.map((entry) => (entry.product.id === id ? { ...entry, quantity } : entry))
-        );
-        return true;
-      },
-      removeProduct: (id) => {
-        if (get().paymentStatus !== 'processing')
-          updateCart(get().cart.filter((line) => line.product.id !== id));
-      },
-      setFulfillment: (fulfillment) => {
-        if (get().paymentStatus !== 'processing') set({ fulfillment, paymentStatus: 'idle' });
-      },
-      setContactAndPayment: (contact, paymentMethod) => {
-        if (get().paymentStatus !== 'processing')
-          set({ contact, paymentMethod, paymentStatus: 'idle' });
-      },
-      reset: () => {
-        if (get().paymentStatus !== 'processing') set(initialState());
-      },
-    };
-  });
+      {
+        name: 'boticaya.cart.v1',
+        version: 1,
+        storage: createJSONStorage(() => storage ?? (undefined as unknown as Storage)),
+        partialize: (state) => ({ cart: state.cart }),
+        merge: (persisted, current) => {
+          const parsed = persistedSchema.safeParse(persisted);
+          return parsed.success ? { ...current, cart: parsed.data.cart } : current;
+        },
+      }
+    )
+  );
+
 export const salesStore = createSalesStore();
 export const useSalesStore = <T>(selector: (state: SalesState) => T): T =>
   useStore(salesStore, selector);

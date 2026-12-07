@@ -13,7 +13,13 @@ export default defineConfig(({ mode }) => {
     mode === 'api-public' ? 'https://boticaya-catalog-service.vercel.app' : 'http://127.0.0.1:8081';
   return {
     plugins: [react(), tailwindcss()],
-    server: { proxy: { '/api': { target: apiTarget, changeOrigin: true, secure: true } } },
+    server: {
+      proxy: {
+        '/api': { target: apiTarget, changeOrigin: true, secure: true },
+        // Identity-service on the same origin so its SameSite=Strict refresh cookie works (BK-03).
+        '/v1': { target: 'http://127.0.0.1:3001', changeOrigin: true },
+      },
+    },
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),

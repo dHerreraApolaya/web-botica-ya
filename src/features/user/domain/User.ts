@@ -17,7 +17,12 @@ export interface RegistrationInput extends LoginInput {
 }
 
 export type AccessErrorCode =
-  'invalid-input' | 'invalid-credentials' | 'account-blocked' | 'email-exists' | 'unavailable';
+  | 'invalid-input'
+  | 'invalid-credentials'
+  | 'account-blocked'
+  | 'email-exists'
+  | 'too-many-attempts'
+  | 'unavailable';
 
 export type AccessResult =
   | { readonly ok: true; readonly user: User }

@@ -5,13 +5,14 @@ import { useSalesStore } from '../state/sales.store';
 
 export const AddToCart: FC<{ product: Product }> = ({ product }) => {
   const addProduct = useSalesStore((state) => state.addProduct);
-  const processing = useSalesStore((state) => state.paymentStatus === 'processing');
+  const processing = useSalesStore((state) => state.submitStatus === 'processing');
   const quantity = useSalesStore(
     (state) => state.cart.find((line) => line.product.id === product.id)?.quantity ?? 0
   );
   const [selectedQuantity, setSelectedQuantity] = useState(1);
   const remaining = product.inStock ? Math.max(0, product.availableQuantity - quantity) : 0;
   const atLimit = remaining === 0;
+  const prescription = product.requiresPrescription;
   const unitsToAdd = Math.min(selectedQuantity, remaining);
   return (
     <div className="mt-4">
@@ -19,7 +20,7 @@ export const AddToCart: FC<{ product: Product }> = ({ product }) => {
         Para agregar: {remaining} {remaining === 1 ? 'unidad' : 'unidades'}
       </p>
       <p className="mt-2 min-h-8 text-xs font-semibold leading-4 text-primary-surface-text">
-        {product.requiresPrescription ? 'Requiere receta · simulación' : null}
+        {product.requiresPrescription ? 'Requiere receta · solo venta en botica por ahora' : null}
       </p>
       <div
         role="group"
@@ -53,7 +54,7 @@ export const AddToCart: FC<{ product: Product }> = ({ product }) => {
       </div>
       <button
         type="button"
-        disabled={!product.inStock || processing || atLimit}
+        disabled={!product.inStock || processing || atLimit || prescription}
         aria-label={`Agregar ${product.name} al carrito`}
         onClick={() => {
           if (addProduct(product, unitsToAdd)) {
@@ -63,7 +64,13 @@ export const AddToCart: FC<{ product: Product }> = ({ product }) => {
         }}
         className="mt-4 h-12 w-full rounded-md border border-primary bg-primary px-2 text-sm font-semibold text-primary-contrast transition-colors duration-fast hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {!product.inStock ? 'Agotado' : atLimit ? 'Límite de stock' : 'Agregar al carrito'}
+        {!product.inStock
+          ? 'Agotado'
+          : prescription
+            ? 'Requiere receta'
+            : atLimit
+              ? 'Límite de stock'
+              : 'Agregar al carrito'}
       </button>
       <p
         aria-live="polite"

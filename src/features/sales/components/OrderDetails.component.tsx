@@ -1,69 +1,77 @@
-import type { FC } from 'react';
-import type { OrderDraft } from '../domain/Sales';
-import { CHECKOUT_DATA, formatPrice } from '../utils/checkout.util';
+import type { FC, ReactNode } from 'react';
+import type { PickupPoint } from '../domain/Sales';
+import { formatPrice } from '../utils/checkout.util';
 import { PriceSummary } from './PriceSummary.component';
 
-export const OrderDetails: FC<{ order: OrderDraft }> = ({ order }) => {
-  const fulfillment = order.fulfillment;
-  const pharmacy =
-    fulfillment.type === 'pickup'
-      ? CHECKOUT_DATA.pharmacies.find((entry) => entry.id === fulfillment.pharmacyId)
-      : null;
-  return (
-    <div className="space-y-6">
-      <section aria-label="Productos del pedido">
-        <h2 className="mb-3 text-lg font-bold">Productos</h2>
-        <ul className="divide-y divide-border">
-          {order.items.map((line) => (
-            <li key={line.product.id} className="flex flex-wrap justify-between gap-3 py-3 text-sm">
-              <span className="min-w-0 break-words">
-                {line.product.name} × {line.quantity}
-              </span>
-              <strong>{formatPrice(line.product.priceInCents * line.quantity)}</strong>
-            </li>
-          ))}
-        </ul>
-      </section>
-      <section>
-        <h2 className="text-lg font-bold">
-          {fulfillment.type === 'delivery' ? 'Entrega a domicilio' : 'Recojo en botica'}
-        </h2>
-        {fulfillment.type === 'delivery' ? (
-          <div className="mt-2 break-words text-sm text-text-muted">
-            <p>{fulfillment.address}</p>
-            <p>{fulfillment.district}</p>
-            {fulfillment.reference ? <p>Referencia: {fulfillment.reference}</p> : null}
-          </div>
-        ) : (
-          <div className="mt-2 text-sm text-text-muted">
-            <p>{pharmacy?.name}</p>
-            <p>{pharmacy?.address}</p>
-            <p>{pharmacy?.schedule}</p>
-          </div>
-        )}
-      </section>
-      <section>
-        <h2 className="text-lg font-bold">Datos de contacto</h2>
-        <div className="mt-2 break-words text-sm text-text-muted">
-          <p>{order.contact.fullName}</p>
-          <p>{order.contact.email}</p>
-          <p>{order.contact.phone}</p>
-        </div>
-      </section>
-      <section>
-        <h2 className="text-lg font-bold">Pago de prueba</h2>
-        <p className="mt-2 text-sm text-text-muted">
-          {order.paymentMethod === 'demo-card'
-            ? 'Tarjeta de prueba · terminación 4242'
-            : 'Billetera digital de prueba'}
-        </p>
-      </section>
-      {order.prescription.status === 'approved' ? (
-        <p className="rounded-md bg-primary-surface p-3 text-sm text-primary-surface-text">
-          Receta aprobada en la simulación.
-        </p>
-      ) : null}
-      <PriceSummary pricing={order.pricing} fulfillmentChosen />
+export interface OrderDetailsView {
+  readonly items: readonly {
+    id: string;
+    name: string;
+    quantity: number;
+    unitPriceInCents: number;
+  }[];
+  readonly pickupPoint: PickupPoint | undefined;
+  readonly contact: { fullName: string; phone: string; email?: string };
+  readonly totalInCents: number;
+  readonly subtotalInCents: number;
+}
+
+const Section: FC<{ title: string; action?: ReactNode; children: ReactNode }> = ({
+  title,
+  action,
+  children,
+}) => (
+  <section>
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 className="text-lg font-bold">{title}</h2>
+      {action}
     </div>
-  );
-};
+    <div className="mt-2 break-words text-sm text-text-muted">{children}</div>
+  </section>
+);
+
+export const OrderDetails: FC<{
+  order: OrderDetailsView;
+  actions?: { products?: ReactNode; pickup?: ReactNode; contact?: ReactNode };
+}> = ({ order, actions = {} }) => (
+  <div className="space-y-6">
+    <Section title="Productos" action={actions.products}>
+      <ul className="divide-y divide-border text-text-main">
+        {order.items.map((line) => (
+          <li key={line.id} className="flex flex-wrap justify-between gap-3 py-3">
+            <span className="min-w-0 break-words">
+              {line.name} × {line.quantity}
+            </span>
+            <strong>{formatPrice(line.unitPriceInCents * line.quantity)}</strong>
+          </li>
+        ))}
+      </ul>
+    </Section>
+    <Section title="Recojo en botica" action={actions.pickup}>
+      {order.pickupPoint ? (
+        <>
+          <p className="font-semibold text-text-main">{order.pickupPoint.name}</p>
+          <p>
+            {order.pickupPoint.address}, {order.pickupPoint.district}
+          </p>
+          <p>{order.pickupPoint.schedule}</p>
+        </>
+      ) : (
+        <p>Botica por confirmar</p>
+      )}
+    </Section>
+    <Section title="Quién recoge" action={actions.contact}>
+      <p>{order.contact.fullName}</p>
+      <p>{order.contact.phone}</p>
+      {order.contact.email ? <p>{order.contact.email}</p> : null}
+    </Section>
+    <Section title="Pago">
+      <p className="font-semibold text-text-main">Efectivo al recoger</p>
+      <p>Pagas {formatPrice(order.totalInCents)} en la botica cuando recojas tu pedido.</p>
+    </Section>
+    <PriceSummary
+      pricing={{ subtotal: order.subtotalInCents, delivery: 0, total: order.totalInCents }}
+      fulfillmentChosen
+    />
+  </div>
+);

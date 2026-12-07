@@ -4,59 +4,59 @@ export interface CartLine {
   readonly product: Product;
   readonly quantity: number;
 }
+/** Email comes from the signed-in account; only name and phone are collected here. */
 export interface Contact {
   readonly fullName: string;
-  readonly email: string;
   readonly phone: string;
 }
-export type Fulfillment =
-  | {
-      readonly type: 'delivery';
-      readonly district: string;
-      readonly address: string;
-      readonly reference: string;
-    }
-  | { readonly type: 'pickup'; readonly pharmacyId: string };
-export type PaymentMethod = 'demo-card' | 'demo-wallet';
-export type CheckoutStep = 'prescription' | 'fulfillment' | 'payment' | 'review';
-export interface PrescriptionDocument {
-  readonly name: string;
-  readonly type: string;
-  readonly size: number;
+/** Today only pickup at a pharmacy is offered; delivery returns with its fee and zones. */
+export interface Fulfillment {
+  readonly type: 'pickup';
+  readonly pickupPointId: string;
 }
-export interface PrescriptionReview {
-  readonly status: 'idle' | 'pending' | 'approved' | 'rejected' | 'error';
-  readonly signature: string;
-  readonly document?: PrescriptionDocument;
-}
+export type PaymentMethod = 'cash_on_pickup';
+export type CheckoutStep = 'account' | 'fulfillment' | 'review';
 export interface Pricing {
   readonly subtotal: number;
   readonly delivery: number;
   readonly total: number;
 }
-export interface Order {
+export interface PickupPoint {
   readonly id: string;
-  readonly items: readonly CartLine[];
-  readonly fulfillment: Fulfillment;
-  readonly contact: Contact;
-  readonly paymentMethod: PaymentMethod;
-  readonly pricing: Pricing;
-  readonly prescription: PrescriptionReview;
+  readonly name: string;
+  readonly address: string;
+  readonly district: string;
+  readonly schedule: string;
 }
-export type OrderDraft = Omit<Order, 'id'>;
-export type PaymentResult =
-  | { readonly status: 'approved'; readonly orderId: string }
-  | { readonly status: 'declined' | 'error' };
-export interface PaymentAdapter {
-  pay(order: OrderDraft): Promise<PaymentResult>;
-}
-export interface PrescriptionAdapter {
-  review(document: PrescriptionDocument): Promise<'approved' | 'rejected' | 'error'>;
+export interface PlacedOrder {
+  readonly id: string;
+  readonly status: string;
+  readonly createdAt: string;
+  readonly contact: { readonly fullName: string; readonly email: string; readonly phone: string };
+  readonly subtotalInCents: number;
+  readonly deliveryFeeInCents: number;
+  readonly totalInCents: number;
+  readonly items: readonly {
+    readonly productId: string;
+    readonly sku: string;
+    readonly name: string;
+    readonly quantity: number;
+    readonly unitPriceInCents: number;
+  }[];
+  readonly fulfillment: {
+    readonly method: 'pickup';
+    readonly status: string;
+    readonly pickupPoint: PickupPoint;
+  };
+  readonly payment: {
+    readonly method: 'cash';
+    readonly status: string;
+    readonly amountInCents: number;
+  };
 }
 export interface CheckoutContext {
   readonly cart: readonly CartLine[];
-  readonly prescription: PrescriptionReview;
+  readonly signedIn: boolean;
   readonly fulfillment: Fulfillment | null;
   readonly contact: Contact | null;
-  readonly paymentMethod: PaymentMethod | null;
 }

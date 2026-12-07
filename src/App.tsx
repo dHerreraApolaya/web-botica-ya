@@ -1,17 +1,21 @@
 import { lazy, Suspense, type FC } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import type { CatalogRepository } from './features/products/domain/Catalog';
 import { LandingScreen } from './features/landing/screens/Landing.screen';
 import { MainLayout } from './layouts/MainLayout.layout';
+import { SessionBootstrap } from './features/user/components/SessionBootstrap.component';
+import { CartSync } from './features/sales/components/CartSync.component';
 
 const CartScreen = lazy(() => import('./features/sales/screens/Cart.screen'));
 const CheckoutScreen = lazy(() => import('./features/sales/screens/Checkout.screen'));
-const ConfirmationScreen = lazy(() => import('./features/sales/screens/Confirmation.screen'));
+const OrderScreen = lazy(() => import('./features/sales/screens/Order.screen'));
 const UserAccessScreen = lazy(() => import('./features/user/screens/UserAccess.screen'));
 
 const App: FC<{ catalogRepository?: CatalogRepository }> = ({ catalogRepository }) => (
   <BrowserRouter>
     <MainLayout>
+      <SessionBootstrap />
+      <CartSync />
       <Suspense
         fallback={
           <p role="status" className="p-8 text-center text-text-muted">
@@ -23,7 +27,8 @@ const App: FC<{ catalogRepository?: CatalogRepository }> = ({ catalogRepository 
           <Route path="/" element={<LandingScreen repository={catalogRepository} />} />
           <Route path="/carrito" element={<CartScreen />} />
           <Route path="/checkout/:step?" element={<CheckoutScreen />} />
-          <Route path="/confirmacion" element={<ConfirmationScreen />} />
+          <Route path="/pedido/:id" element={<OrderScreen />} />
+          <Route path="/confirmacion" element={<Navigate to="/" replace />} />
           <Route path="/iniciar-sesion" element={<UserAccessScreen key="login" mode="login" />} />
           <Route path="/registro" element={<UserAccessScreen key="register" mode="register" />} />
           <Route

@@ -1,0 +1,156 @@
+import { z } from 'zod';
+import { authorizedFetch } from '../../user/data/identitySession';
+import type { Product } from '../../products/domain/Product';
+import type { CartLine, Contact, Fulfillment, PickupPoint, PlacedOrder } from '../domain/Sales';
+
+const pickupPointSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  address: z.string(),
+  district: z.string(),
+  schedule: z.string(),
+});
+const serverCartSchema = z.object({
+  items: z.array(
+    z.object({
+      productId: z.string(),
+      quantity: z.number().int().positive(),
+      sku: z.string().nullable(),
+      name: z.string().nullable(),
+      presentation: z.string().nullable(),
+      priceInCents: z.number().int().nonnegative().nullable(),
+      availableQuantity: z.number().int().nonnegative(),
+      requiresPrescription: z.boolean(),
+      available: z.boolean(),
+    })
+  ),
+});
+const orderSchema = z.object({
+  id: z.uuid(),
+  status: z.string(),
+  createdAt: z.string(),
+  contact: z.object({ fullName: z.string(), email: z.string(), phone: z.string() }),
+  subtotalInCents: z.number().int(),
+  deliveryFeeInCents: z.number().int(),
+  totalInCents: z.number().int(),
+  items: z.array(
+    z.object({
+      productId: z.string(),
+      sku: z.string(),
+      name: z.string(),
+      quantity: z.number().int(),
+      unitPriceInCents: z.number().int(),
+    })
+  ),
+  fulfillment: z.object({
+    method: z.literal('pickup'),
+    status: z.string(),
+    pickupPoint: pickupPointSchema,
+  }),
+  payment: z.object({ method: z.literal('cash'), status: z.string(), amountInCents: z.number() }),
+});
+const errorSchema = z.object({
+  error: z.string(),
+  message: z.string().optional(),
+  productId: z.string().optional(),
+});
+
+export class OrdersApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly productId?: string
+  ) {
+    super(message);
+  }
+}
+
+const GENERIC = 'No pudimos conectar con la tienda. Revisa tu conexión e inténtalo de nuevo.';
+
+const parse = async <T>(response: Response, schema: z.ZodType<T>): Promise<T> => {
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = errorSchema.safeParse(payload);
+    if (response.status === 401)
+      throw new OrdersApiError('unauthorized', 'Tu sesión terminó. Vuelve a ingresar tu correo.');
+    if (error.success)
+      throw new OrdersApiError(
+        error.data.error,
+        error.data.message ?? GENERIC,
+        error.data.productId
+      );
+    throw new OrdersApiError('unavailable', GENERIC);
+  }
+  return schema.parse(payload);
+};
+
+const call = async (url: string, init?: RequestInit): Promise<Response> => {
+  try {
+    return await authorizedFetch(url, init);
+  } catch {
+    throw new OrdersApiError('unavailable', GENERIC);
+  }
+};
+
+/** Server cart lines become catalog products with the current price and stock (BK-15). */
+export const toCartLines = (cart: z.infer<typeof serverCartSchema>): CartLine[] =>
+  cart.items
+    .filter((item) => item.available && item.priceInCents !== null)
+    .map((item) => {
+      const product: Product = {
+        id: item.productId,
+        sku: item.sku ?? '',
+        name: item.name ?? '',
+        category: '',
+        brand: '',
+        presentation: item.presentation ?? '',
+        priceInCents: item.priceInCents ?? 0,
+        inStock: item.availableQuantity > 0,
+        availableQuantity: item.availableQuantity,
+        requiresPrescription: item.requiresPrescription,
+        isFeatured: false,
+      };
+      return { product, quantity: item.quantity };
+    });
+
+export const ordersApi = {
+  async pickupPoints(): Promise<PickupPoint[]> {
+    const response = await fetch('/api/pickup-points', {
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => {
+      throw new OrdersApiError('unavailable', GENERIC);
+    });
+    return parse(response, z.array(pickupPointSchema));
+  },
+  async cart(): Promise<CartLine[]> {
+    return toCartLines(await parse(await call('/api/cart'), serverCartSchema));
+  },
+  async saveCart(cart: readonly CartLine[]): Promise<CartLine[]> {
+    const response = await call('/api/cart', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+      }),
+    });
+    return toCartLines(await parse(response, serverCartSchema));
+  },
+  async placeOrder(
+    input: { contact: Contact; fulfillment: Fulfillment },
+    idempotencyKey: string
+  ): Promise<PlacedOrder> {
+    const response = await call('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify({
+        contact: input.contact,
+        fulfillment: input.fulfillment,
+        payment: { method: 'cash_on_pickup' },
+      }),
+    });
+    return parse(response, orderSchema);
+  },
+  async order(id: string): Promise<PlacedOrder> {
+    return parse(await call(`/api/orders/${encodeURIComponent(id)}`), orderSchema);
+  },
+};

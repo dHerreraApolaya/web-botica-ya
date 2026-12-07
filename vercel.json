@@ -9,6 +9,10 @@
       "destination": "https://boticaya-catalog-service.vercel.app/api/:path*"
     },
     {
+      "source": "/v1/:path*",
+      "destination": "https://boticaya-identity-service.vercel.app/v1/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

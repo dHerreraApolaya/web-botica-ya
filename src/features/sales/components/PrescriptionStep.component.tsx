@@ -4,6 +4,7 @@ import { useUserSession } from '../../user/state/userSession.store';
 import { OrdersApiError, ordersApi } from '../data/ordersApi';
 import { newGuestToken } from '../data/guestOrders';
 import { useSalesStore } from '../state/sales.store';
+import { fitPrescriptionPhoto } from '../utils/prescriptionImage.util';
 
 export const HEALTH_DATA_CONSENT_VERSION = 'datos-salud-v1';
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -11,8 +12,9 @@ const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
 
 type Upload = (file: Blob, token: string, consent: string, signedIn: boolean) => Promise<string>;
 
-export const PrescriptionStep: FC<{ upload?: Upload }> = ({
+export const PrescriptionStep: FC<{ upload?: Upload; prepare?: (file: Blob) => Promise<Blob> }> = ({
   upload = ordersApi.uploadPrescription,
+  prepare = fitPrescriptionPhoto,
 }) => {
   const saved = useSalesStore((state) => state.prescription);
   const setPrescription = useSalesStore((state) => state.setPrescription);
@@ -48,8 +50,14 @@ export const PrescriptionStep: FC<{ upload?: Upload }> = ({
     setStatus('uploading');
     setMessage(null);
     const token = newGuestToken();
+    let photo: Blob;
     try {
-      const id = await upload(file, token, HEALTH_DATA_CONSENT_VERSION, signedIn);
+      photo = await prepare(file);
+    } catch {
+      return fail('No pudimos procesar la foto. Prueba con otra más liviana.');
+    }
+    try {
+      const id = await upload(photo, token, HEALTH_DATA_CONSENT_VERSION, signedIn);
       setPrescription({ id, token, fileName: file.name });
       setPreview(URL.createObjectURL(file));
       setStatus('idle');

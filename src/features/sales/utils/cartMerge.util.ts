@@ -12,5 +12,5 @@ export const mergeCarts = (local: readonly CartLine[], remote: readonly CartLine
     if (quantity > 0) lines.set(product.id, { product, quantity });
     else lines.delete(product.id);
   }
-  return [...lines.values()].filter((line) => !line.product.requiresPrescription);
+  return [...lines.values()];
 };

@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useStore } from 'zustand';
 import { z } from 'zod';
 import type { Product } from '../../products/domain/Product';
-import type { CartLine, Contact, Fulfillment } from '../domain/Sales';
+import type { CartLine, Contact, Fulfillment, PrescriptionUpload } from '../domain/Sales';
 import { validQuantity } from '../utils/checkout.util';
 
 export interface SalesState {
@@ -14,12 +14,14 @@ export interface SalesState {
   readonly submitError: string | null;
   readonly idempotencyKey: string | null;
   readonly guestToken: string | null;
+  readonly prescription: PrescriptionUpload | null;
   addProduct: (product: Product, quantity?: number) => boolean;
   changeQuantity: (id: string, quantity: number) => boolean;
   removeProduct: (id: string) => void;
   replaceCart: (cart: readonly CartLine[]) => void;
   setFulfillment: (value: Fulfillment) => void;
   setContact: (value: Contact) => void;
+  setPrescription: (value: PrescriptionUpload | null) => void;
   reset: () => void;
 }
 
@@ -64,6 +66,7 @@ const initialState = () => ({
   submitError: null,
   idempotencyKey: null,
   guestToken: null,
+  prescription: null,
 });
 
 export const createSalesStore = (storage: Storage | undefined = globalThis.localStorage) =>
@@ -77,7 +80,7 @@ export const createSalesStore = (storage: Storage | undefined = globalThis.local
         return {
           ...initialState(),
           addProduct: (product, units = 1) => {
-            if (locked() || !product.inStock || product.requiresPrescription) return false;
+            if (locked() || !product.inStock) return false;
             if (!validQuantity(units, product.availableQuantity)) return false;
             const current = get().cart.find((line) => line.product.id === product.id);
             const quantity = (current?.quantity ?? 0) + units;
@@ -111,6 +114,9 @@ export const createSalesStore = (storage: Storage | undefined = globalThis.local
           },
           setContact: (contact) => {
             if (!locked()) set({ contact, submitStatus: 'idle', idempotencyKey: null });
+          },
+          setPrescription: (prescription) => {
+            if (!locked()) set({ prescription, submitStatus: 'idle', idempotencyKey: null });
           },
           reset: () => set(initialState()),
         };

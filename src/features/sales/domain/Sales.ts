@@ -29,6 +29,11 @@ export interface DeliveryZone {
   readonly feeInCents: number;
   readonly minOrderInCents: number;
 }
+export interface PrescriptionUpload {
+  readonly id: string;
+  readonly token: string;
+  readonly fileName: string;
+}
 export type CheckoutStep = 'account' | 'fulfillment' | 'review';
 export interface Pricing {
   readonly subtotal: number;
@@ -75,6 +80,7 @@ export interface PlacedOrder {
     readonly status: string;
     readonly amountInCents: number;
   };
+  readonly prescription?: { readonly status: string } | null;
 }
 export interface CheckoutContext {
   readonly cart: readonly CartLine[];

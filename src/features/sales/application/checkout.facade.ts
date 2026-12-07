@@ -29,9 +29,10 @@ export const createCheckoutFacade = (
       !state.cart.length ||
       !state.contact ||
       !state.fulfillment ||
-      hasPrescriptionItems(state.cart)
+      (hasPrescriptionItems(state.cart) && !state.prescription)
     )
       return null;
+    const prescription = hasPrescriptionItems(state.cart) ? state.prescription : null;
     const signedIn = options.isSignedIn?.() ?? true;
     const idempotencyKey = state.idempotencyKey ?? newKey();
     const guestToken = signedIn ? null : (state.guestToken ?? options.newGuestToken?.() ?? null);
@@ -42,12 +43,17 @@ export const createCheckoutFacade = (
       if (signedIn) {
         await api.saveCart(state.cart);
         order = await api.placeOrder(
-          { contact: state.contact, fulfillment: state.fulfillment },
+          { contact: state.contact, fulfillment: state.fulfillment, prescription },
           idempotencyKey
         );
       } else {
         order = await api.placeGuestOrder(
-          { cart: state.cart, contact: state.contact, fulfillment: state.fulfillment },
+          {
+            cart: state.cart,
+            contact: state.contact,
+            fulfillment: state.fulfillment,
+            prescription,
+          },
           idempotencyKey,
           guestToken!
         );
@@ -65,6 +71,7 @@ export const createCheckoutFacade = (
         submitError: null,
         idempotencyKey: null,
         guestToken: null,
+        prescription: null,
       });
       return order;
     } catch (error) {
@@ -79,6 +86,9 @@ export const createCheckoutFacade = (
         submitError: message,
         idempotencyKey: retryable ? idempotencyKey : null,
         guestToken: retryable ? guestToken : null,
+        ...(error instanceof OrdersApiError && error.code === 'prescription_invalid'
+          ? { prescription: null }
+          : {}),
       });
       return null;
     }

@@ -12,7 +12,7 @@ const CartScreen: FC = () => {
   const state = useSalesStore((value) => value);
   const signedIn = useUserSession((session) => Boolean(session.user));
   const locked = state.submitStatus === 'processing';
-  const blocked = hasPrescriptionItems(state.cart);
+  const needsPrescription = hasPrescriptionItems(state.cart);
   return (
     <section className="mx-auto max-w-6xl px-6 py-12 max-md:px-4">
       <Link
@@ -23,7 +23,7 @@ const CartScreen: FC = () => {
       </Link>
       <h1 className="mt-4 text-3xl font-extrabold text-text-main">Tu carrito</h1>
       <p className="mt-2 text-sm text-text-muted">
-        Recoges en botica y pagas en efectivo al recoger.
+        Recoges en botica o lo recibes en casa, y pagas en efectivo.
       </p>
       {state.cart.length === 0 ? (
         <div className="mt-8 rounded-xl border border-border bg-surface p-8 text-center">
@@ -50,9 +50,8 @@ const CartScreen: FC = () => {
                     {product.presentation} · {formatPrice(product.priceInCents)} por unidad
                   </p>
                   {product.requiresPrescription ? (
-                    <p className="mt-2 text-sm font-semibold text-error">
-                      Requiere receta médica: por ahora solo se vende en la botica. Elimínalo para
-                      continuar.
+                    <p className="mt-2 text-sm font-semibold text-primary-surface-text">
+                      Requiere receta médica: la subes al confirmar el pedido.
                     </p>
                   ) : null}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
@@ -120,10 +119,6 @@ const CartScreen: FC = () => {
               <p role="status" className="mt-5 text-sm">
                 Estamos confirmando tu pedido. Espera para editar el carrito.
               </p>
-            ) : blocked ? (
-              <p role="alert" className="mt-5 text-sm text-error">
-                Quita los productos con receta para continuar.
-              </p>
             ) : (
               <Link
                 to={`/checkout/${earliestIncompleteStep({ ...state, signedIn })}`}
@@ -132,6 +127,12 @@ const CartScreen: FC = () => {
                 Continuar compra
               </Link>
             )}
+            {needsPrescription && !locked ? (
+              <p className="mt-4 text-sm text-text-muted">
+                Tu carrito tiene productos con receta. Te pediremos una foto de la receta antes de
+                confirmar.
+              </p>
+            ) : null}
           </aside>
         </div>
       )}

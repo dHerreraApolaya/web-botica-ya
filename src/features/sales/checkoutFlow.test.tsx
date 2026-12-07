@@ -28,6 +28,8 @@ const FAR_ZONE = {
   minOrderInCents: 100000,
 };
 const product = LOCAL_PRODUCTS.find((item) => item.inStock && !item.requiresPrescription)!;
+const rxProduct = LOCAL_PRODUCTS.find((item) => item.inStock && item.requiresPrescription)!;
+const PRESCRIPTION_ID = '9a7b5c3d-1e2f-4a6b-8c0d-2e4f6a8b0c1d';
 const order = (email: string) => ({
   id: ORDER_ID,
   status: 'pending_confirmation',
@@ -60,6 +62,8 @@ beforeEach(() => {
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/pickup-points') return json([POINT]);
     if (url === '/api/delivery-zones') return json([ZONE, FAR_ZONE]);
+    if (url === '/api/prescriptions' && init?.method === 'POST')
+      return json({ id: PRESCRIPTION_ID }, 201);
     if (url === '/api/guest/orders' && init?.method === 'POST')
       return guestResponses.shift() ?? json(order('ana@example.test'), 201);
     if (url === `/api/guest/orders/${ORDER_ID}`) {
@@ -276,6 +280,54 @@ describe('guest checkout flow', () => {
       reference: 'Frente al parque',
     });
     expect(body.payment).toEqual({ method: 'cash_on_delivery' });
+  });
+
+  it('asks a guest for the prescription photo and consent before confirming', async () => {
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: vi.fn() })
+    );
+    guestView = {
+      ...order('ana@example.test'),
+      status: 'pending_prescription',
+      prescription: { status: 'pending_review' },
+    };
+    render(<App catalogRepository={catalogFixtureRepository} />);
+    fireEvent.click(screen.getByRole('button', { name: `Agregar ${rxProduct.name} al carrito` }));
+    fireEvent.click(screen.getByRole('link', { name: 'Carrito de compras' }));
+    expect(await screen.findByText(/la subes al confirmar el pedido/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Continuar compra' }));
+    type('Correo electrónico', 'ana@example.test');
+    type('Nombre de quien recoge', 'Ana Pérez');
+    type('Celular', '987654321');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Continuar al recojo' }));
+    });
+    const confirm = await pickAndReview();
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAccessibleDescription(
+      'Sube la foto de tu receta para confirmar el pedido.'
+    );
+    const fileInput = screen.getByLabelText('Subir foto de la receta');
+    expect(fileInput).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Autorizo a Botica Ya/ }));
+    const photo = new File(['jpeg'], 'receta.jpg', { type: 'image/jpeg' });
+    await act(async () => {
+      fireEvent.change(fileInput, { target: { files: [photo] } });
+    });
+    expect(await screen.findByText('Receta subida: receta.jpg')).toBeInTheDocument();
+    const upload = fetchMock.mock.calls.find(([url]) => url === '/api/prescriptions')!;
+    const headers = new Headers((upload[1] as RequestInit).headers);
+    expect(headers.get('X-Health-Data-Consent')).toBe('datos-salud-v1');
+    expect(headers.get('X-Prescription-Token')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
+    expect(await screen.findByText(/revisará tu receta antes de preparar/)).toBeInTheDocument();
+    expect(screen.getByText('Receta en revisión')).toBeInTheDocument();
+    const request = fetchMock.mock.calls.find(([url]) => url === '/api/guest/orders')!;
+    expect(JSON.parse(String((request[1] as RequestInit).body)).prescription).toEqual({
+      id: PRESCRIPTION_ID,
+      token: headers.get('X-Prescription-Token'),
+    });
   });
 
   it('cannot open an order from another device', async () => {

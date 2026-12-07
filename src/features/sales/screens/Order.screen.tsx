@@ -60,10 +60,15 @@ const OrderScreen: FC = () => {
           ¡Pedido recibido!
         </h1>
         <p className="mt-3 font-bold">Pedido N.° {shortId}</p>
+        {data.prescription ? (
+          <p className="mt-2 text-sm font-semibold">
+            Un químico farmacéutico revisará tu receta antes de preparar tu pedido.
+          </p>
+        ) : null}
         <p className="mt-2 text-sm">
           {data.fulfillment.method === 'delivery'
             ? `Lo llevamos a ${data.fulfillment.address}, ${data.fulfillment.district}. Pagas ${formatPrice(data.totalInCents)} en efectivo al recibirlo.`
-            : `Acércate a ${data.fulfillment.pickupPoint.name} con tu número de pedido y paga ${formatPrice(data.totalInCents)} en efectivo al recoger.`}
+            : `${data.prescription ? 'Cuando la receta esté aprobada, acércate' : 'Acércate'} a ${data.fulfillment.pickupPoint.name} con tu número de pedido y paga ${formatPrice(data.totalInCents)} en efectivo al recoger.`}
         </p>
       </div>
       <div className="rounded-xl border border-border bg-surface p-6">

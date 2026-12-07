@@ -2,7 +2,7 @@ import { useEffect, useRef, type FC } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useSalesStore } from '../state/sales.store';
 import { accessibleStep, CHECKOUT_STEPS, earliestIncompleteStep } from '../state/checkout.state';
-import { calculatePricing, formatCount, hasPrescriptionItems } from '../utils/checkout.util';
+import { calculatePricing, formatCount } from '../utils/checkout.util';
 import { useUserSession } from '../../user/state/userSession.store';
 import { checkoutFacade } from '../application/checkout.config';
 import type { CheckoutFacade } from '../application/checkout.facade';
@@ -35,8 +35,7 @@ const CheckoutScreen: FC<{ facade?: CheckoutFacade }> = ({ facade = checkoutFaca
         Cargando…
       </p>
     );
-  if (!state.cart.length || hasPrescriptionItems(state.cart))
-    return <Navigate to="/carrito" replace />;
+  if (!state.cart.length) return <Navigate to="/carrito" replace />;
   if (requested !== step) return <Navigate to={`/checkout/${step}`} replace />;
   const steps = CHECKOUT_STEPS;
   return (

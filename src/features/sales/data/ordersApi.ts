@@ -8,6 +8,7 @@ import type {
   Fulfillment,
   PickupPoint,
   PlacedOrder,
+  PrescriptionUpload,
 } from '../domain/Sales';
 import { paymentMethodFor, toFulfillmentRequest } from '../utils/checkout.util';
 
@@ -83,6 +84,7 @@ const orderSchema = z.object({
     }),
   ]),
   payment: z.object({ method: z.literal('cash'), status: z.string(), amountInCents: z.number() }),
+  prescription: z.object({ status: z.string() }).nullable().optional(),
 });
 const errorSchema = z.object({
   error: z.string(),
@@ -134,6 +136,9 @@ const call = async (url: string, init?: RequestInit): Promise<Response> => {
     throw new OrdersApiError('unavailable', GENERIC);
   }
 };
+
+const prescriptionClaim = (prescription: PrescriptionUpload | null | undefined) =>
+  prescription ? { prescription: { id: prescription.id, token: prescription.token } } : {};
 
 export const toCartLines = (cart: z.infer<typeof serverCartSchema>): CartLine[] =>
   cart.items
@@ -187,7 +192,7 @@ export const ordersApi = {
     return toCartLines(await parse(response, serverCartSchema));
   },
   async placeOrder(
-    input: { contact: Contact; fulfillment: Fulfillment },
+    input: { contact: Contact; fulfillment: Fulfillment; prescription?: PrescriptionUpload | null },
     idempotencyKey: string
   ): Promise<PlacedOrder> {
     const response = await call('/api/orders', {
@@ -197,6 +202,7 @@ export const ordersApi = {
         contact: input.contact,
         fulfillment: toFulfillmentRequest(input.fulfillment),
         payment: { method: paymentMethodFor(input.fulfillment) },
+        ...prescriptionClaim(input.prescription),
       }),
     });
     return parse(response, orderSchema);
@@ -205,7 +211,12 @@ export const ordersApi = {
     return parse(await call('/api/orders'), orderSummariesSchema);
   },
   async placeGuestOrder(
-    input: { cart: readonly CartLine[]; contact: Contact; fulfillment: Fulfillment },
+    input: {
+      cart: readonly CartLine[];
+      contact: Contact;
+      fulfillment: Fulfillment;
+      prescription?: PrescriptionUpload | null;
+    },
     idempotencyKey: string,
     guestToken: string
   ): Promise<PlacedOrder> {
@@ -225,9 +236,30 @@ export const ordersApi = {
         },
         fulfillment: toFulfillmentRequest(input.fulfillment),
         payment: { method: paymentMethodFor(input.fulfillment) },
+        ...prescriptionClaim(input.prescription),
       }),
     });
     return parse(response, orderSchema);
+  },
+  async uploadPrescription(
+    file: Blob,
+    token: string,
+    consentVersion: string,
+    signedIn: boolean
+  ): Promise<string> {
+    const init: RequestInit = {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type,
+        'X-Prescription-Token': token,
+        'X-Health-Data-Consent': consentVersion,
+      },
+      body: file,
+    };
+    const response = signedIn
+      ? await call('/api/prescriptions', init)
+      : await publicCall('/api/prescriptions', init);
+    return (await parse(response, z.object({ id: z.uuid() }))).id;
   },
   async guestOrder(id: string, guestToken: string): Promise<PlacedOrder> {
     return parse(

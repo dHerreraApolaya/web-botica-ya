@@ -4,7 +4,8 @@ import { playFeedback, prepareSound } from '@/utils/feedback.util';
 import { useUserSession } from '../../user/state/userSession.store';
 import type { CheckoutFacade } from '../application/checkout.facade';
 import { useSalesStore } from '../state/sales.store';
-import { calculatePricing } from '../utils/checkout.util';
+import { calculatePricing, hasPrescriptionItems } from '../utils/checkout.util';
+import { PrescriptionStep } from './PrescriptionStep.component';
 import { OrderDetails, type OrderDestination } from './OrderDetails.component';
 import { usePickupPoints } from '../hooks/usePickupPoints.hook';
 
@@ -25,6 +26,8 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
   if (!state.fulfillment || !state.contact) return null;
   const locked = state.submitStatus === 'processing';
   const { fulfillment } = state;
+  const needsPrescription = hasPrescriptionItems(state.cart);
+  const missingPrescription = needsPrescription && !state.prescription;
   const pricing = calculatePricing(state.cart, fulfillment);
   const destination: OrderDestination =
     fulfillment.type === 'delivery'
@@ -59,6 +62,7 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
               }
         }
       />
+      {needsPrescription ? <PrescriptionStep /> : null}
       <div role="status" aria-atomic="true" className="text-sm text-primary-surface-text">
         {locked ? 'Confirmando tu pedido… No cierres esta ventana.' : ''}
       </div>
@@ -73,9 +77,15 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
           ? 'Te llamaremos al celular si necesitamos ubicar tu dirección.'
           : 'Separamos los productos hasta que los recojas.'}
       </p>
+      {missingPrescription ? (
+        <p id="prescription-missing" className="text-sm font-semibold text-error">
+          Sube la foto de tu receta para confirmar el pedido.
+        </p>
+      ) : null}
       <button
         type="button"
-        disabled={locked}
+        disabled={locked || missingPrescription}
+        aria-describedby={missingPrescription ? 'prescription-missing' : undefined}
         onClick={() => {
           prepareSound();
           void facade.confirmOrder().then((order) => {

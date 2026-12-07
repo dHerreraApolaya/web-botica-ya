@@ -36,9 +36,10 @@ const placed = { id: 'f1b8c7a4-6a0e-4a4b-9c39-2c3f7c8d9e10' } as PlacedOrder;
 afterEach(() => vi.restoreAllMocks());
 
 describe('cart rules', () => {
-  it('never adds prescription products and caps quantities by stock', () => {
+  it('adds prescription products and caps quantities by stock', () => {
     const store = createSalesStore(memory());
-    expect(store.getState().addProduct(rx)).toBe(false);
+    expect(store.getState().addProduct(rx)).toBe(true);
+    store.getState().removeProduct(rx.id);
     expect(store.getState().addProduct(otc, otc.availableQuantity + 1)).toBe(false);
     expect(store.getState().addProduct(otc)).toBe(true);
     expect(store.getState().cart).toHaveLength(1);
@@ -61,7 +62,7 @@ describe('cart rules', () => {
     const local = [{ product: otc, quantity: 3 }];
     const server = [{ product: { ...otc, availableQuantity: 2 }, quantity: 1 }];
     expect(mergeCarts(local, server)).toEqual([{ product: server[0]!.product, quantity: 2 }]);
-    expect(mergeCarts([{ product: rx, quantity: 1 }], [])).toEqual([]);
+    expect(mergeCarts([{ product: rx, quantity: 1 }], [])).toEqual([{ product: rx, quantity: 1 }]);
   });
 
   it('maps server lines with current price and drops unavailable products', () => {
@@ -120,11 +121,40 @@ describe('checkout facade', () => {
       {
         contact: { fullName: 'Ana Pérez', phone: '987654321' },
         fulfillment: { type: 'pickup', pickupPointId },
+        prescription: null,
       },
       'key-1'
     );
     expect(store.getState().cart).toEqual([]);
     expect(await facade.confirmOrder()).toBeNull();
+  });
+
+  it('requires an uploaded prescription for prescription products and sends its claim', async () => {
+    const store = readyStore();
+    store.getState().addProduct(rx);
+    const api = {
+      placeGuestOrder: vi.fn(),
+      saveCart: vi.fn().mockResolvedValue([]),
+      placeOrder: vi
+        .fn()
+        .mockRejectedValueOnce(new OrdersApiError('prescription_invalid', 'Súbela de nuevo.'))
+        .mockResolvedValue(placed),
+    };
+    const facade = createCheckoutFacade(store, api, undefined, () => 'key-1');
+    expect(await facade.confirmOrder()).toBeNull();
+    expect(api.placeOrder).not.toHaveBeenCalled();
+    const upload = {
+      id: 'f1b8c7a4-6a0e-4a4b-9c39-2c3f7c8d9e10',
+      token: 'T'.repeat(43),
+      fileName: 'receta.jpg',
+    };
+    store.getState().setPrescription(upload);
+    expect(await facade.confirmOrder()).toBeNull();
+    expect(api.placeOrder.mock.calls[0]![0].prescription).toEqual(upload);
+    expect(store.getState().prescription).toBeNull();
+    store.getState().setPrescription(upload);
+    expect(await facade.confirmOrder()).toBe(placed);
+    expect(store.getState().prescription).toBeNull();
   });
 
   it('reuses the idempotency key after a network failure and renews it after a rejection', async () => {

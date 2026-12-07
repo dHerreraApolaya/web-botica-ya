@@ -72,6 +72,7 @@ export const validFulfillment = (fulfillment: Fulfillment | null): boolean =>
 export const hasPrescriptionItems = (cart: readonly CartLine[]): boolean =>
   cart.some((line) => line.product.requiresPrescription);
 export const ORDER_STATUS_LABELS: Record<string, string> = {
+  pending_prescription: 'Receta en revisión',
   pending_confirmation: 'Recibido por la botica',
   in_transit: 'En camino',
   preparing: 'En preparación',

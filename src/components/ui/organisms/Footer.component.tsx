@@ -96,6 +96,11 @@ export const Footer: FC = () => (
           </div>
         </div>
       </div>
+      <p className="mt-6 text-center text-xs text-text-muted">
+        <a href="/privacidad" className="inline-flex min-h-11 items-center underline">
+          Política de privacidad
+        </a>
+      </p>
     </div>
   </footer>
 );

@@ -82,6 +82,19 @@ export const ReviewStep: FC<{ facade: CheckoutFacade }> = ({ facade }) => {
           Sube la foto de tu receta para confirmar el pedido.
         </p>
       ) : null}
+      <p className="text-xs text-text-muted">
+        Usaremos tus datos solo para atender este pedido y enviarte la confirmación por correo.
+        Consulta nuestra{' '}
+        <Link
+          to="/privacidad"
+          target="_blank"
+          rel="noopener"
+          className="font-semibold text-primary-surface-text underline"
+        >
+          Política de privacidad
+        </Link>
+        .
+      </p>
       <button
         type="button"
         disabled={locked || missingPrescription}

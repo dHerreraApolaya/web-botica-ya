@@ -86,6 +86,19 @@ describe('sales route integration', () => {
       await screen.findByRole('heading', { name: 'Tu carrito está vacío' })
     ).toBeInTheDocument();
   });
+
+  it('serves the privacy policy and links it from the footer', async () => {
+    window.history.replaceState({}, '', '/privacidad');
+    render(<App catalogRepository={catalogFixtureRepository} />);
+    expect(
+      await screen.findByRole('heading', { name: 'Política de privacidad' })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Ley 29733/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute(
+      'href',
+      '/privacidad'
+    );
+  });
 });
 
 const navigate = (path: string): void => {

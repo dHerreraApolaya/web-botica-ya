@@ -11,6 +11,7 @@ const CheckoutScreen = lazy(() => import('./features/sales/screens/Checkout.scre
 const OrderScreen = lazy(() => import('./features/sales/screens/Order.screen'));
 const OrdersScreen = lazy(() => import('./features/sales/screens/Orders.screen'));
 const UserAccessScreen = lazy(() => import('./features/user/screens/UserAccess.screen'));
+const PrivacyScreen = lazy(() => import('./features/legal/screens/Privacy.screen'));
 
 const App: FC<{ catalogRepository?: CatalogRepository }> = ({ catalogRepository }) => (
   <BrowserRouter>
@@ -33,6 +34,7 @@ const App: FC<{ catalogRepository?: CatalogRepository }> = ({ catalogRepository 
           <Route path="/confirmacion" element={<Navigate to="/" replace />} />
           <Route path="/iniciar-sesion" element={<UserAccessScreen key="login" mode="login" />} />
           <Route path="/registro" element={<UserAccessScreen key="register" mode="register" />} />
+          <Route path="/privacidad" element={<PrivacyScreen />} />
           <Route
             path="*"
             element={

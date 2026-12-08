@@ -94,7 +94,11 @@ export const PrescriptionStep: FC<{ upload?: Upload; prepare?: (file: Blob) => P
         />
         <span>
           Autorizo a Botica Ya a guardar y revisar la foto de mi receta, que contiene datos de
-          salud, solo para validar y atender este pedido (Ley 29733).
+          salud, solo para validar y atender este pedido (Ley 29733). Más detalles en la{' '}
+          <a href="/privacidad" target="_blank" rel="noopener" className="font-semibold underline">
+            Política de privacidad
+          </a>
+          .
         </span>
       </label>
       <div className="mt-4 flex flex-wrap items-center gap-4">
